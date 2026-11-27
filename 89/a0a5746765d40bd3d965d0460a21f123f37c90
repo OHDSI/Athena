@@ -1,0 +1,16 @@
+pom.xml
+  h_7f60897e49550e 9
+README.md
+  h_7f60897e49550e 101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "89a0a5746765d40bd3d965d0460a21f123f37c90",
+  "prompts": {},
+  "humans": {
+    "h_7f60897e49550e": {
+      "author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
