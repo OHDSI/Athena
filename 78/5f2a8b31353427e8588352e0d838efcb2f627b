@@ -1,0 +1,48 @@
+src/main/java/com/odysseusinc/athena/api/v1/controller/AccountRequestLimits.java
+  s_b6d9fec0e66f77::t_5bb8994d8c42fd 26,38-39,41-42,50,74-77
+src/main/java/com/odysseusinc/athena/api/v1/controller/LocalPasswordController.java
+  s_c3aac454aa055e::t_db46bb5417365d 11-13,23,37-43
+src/main/java/com/odysseusinc/athena/api/v1/controller/RegistrationController.java
+  s_c3aac454aa055e::t_325fa9fa4881f1 75-78
+src/main/java/com/odysseusinc/athena/api/v1/controller/RegistrationDictionaryController.java
+  s_b6d9fec0e66f77::t_73f6c23d70b00d 4,28-34,42,44,50,52
+src/main/java/com/odysseusinc/athena/repositories/athena/RegistrationDictionaryRepository.java
+  s_c3aac454aa055e::t_21246650485771 53-55
+src/test/java/com/odysseusinc/athena/api/v1/controller/AccountAdmissionTest.java
+  s_b6d9fec0e66f77::t_d64682db1ac4be 1-46
+src/test/java/com/odysseusinc/athena/api/v1/controller/LocalLoginFlowTest.java
+  s_b6d9fec0e66f77::t_d68e560ccb082c 101,110-111
+src/test/java/com/odysseusinc/athena/api/v1/controller/RegistrationDictionaryControllerTest.java
+  s_b6d9fec0e66f77::t_f9a00980d26fd2 8,30-31,33-34,61-89
+src/test/java/com/odysseusinc/athena/api/v1/controller/UserControllerRegistrationTest.java
+  s_c3aac454aa055e::t_770c9af4807940 60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "785f2a8b31353427e8588352e0d838efcb2f627b",
+  "prompts": {},
+  "humans": {
+    "h_7f60897e49550e": {
+      "author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  },
+  "sessions": {
+    "s_b6d9fec0e66f77": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    },
+    "s_c3aac454aa055e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
