@@ -1,0 +1,14 @@
+ui
+  h_7f60897e49550e 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "31acc163f9aca9dc77ebeffefa7b13a794a5cf17",
+  "prompts": {},
+  "humans": {
+    "h_7f60897e49550e": {
+      "author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
