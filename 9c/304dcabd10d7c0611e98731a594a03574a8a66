@@ -1,0 +1,46 @@
+tools/solr/benchmark/stage_replay.py
+  s_6352b5ab475ac8::t_80b20a46ad369c 4-5,12,46-87,115
+  s_6352b5ab475ac8::t_aebd39f0255ee6 1-3,6-11,13-35,38-45,88-114,116-119
+  s_6352b5ab475ac8::t_78427d28294f64 36-37
+tools/solr/benchmark/run.py
+  s_6352b5ab475ac8::t_53c7102f1acd2a 105-117,127
+  s_6352b5ab475ac8::t_22d1b3f1d433c2 74,80
+tools/solr/benchmark/README.md
+  s_6352b5ab475ac8::t_a1db46af3dcf09 5-6
+tools/solr/benchmark/ovh/measurements.json
+  s_e2c5305a931bdd::t_2bdb306e0a1b38 1-306
+tools/solr/benchmark/ovh/results.md
+  s_e2c5305a931bdd::t_2bdb306e0a1b38 3,15,19,30,50,62-66
+  s_e2c5305a931bdd::t_46fc0ed3c5e34e 1-2,5-6,8-14,16
+  s_e2c5305a931bdd::t_b781ed25157e90 18,28-29
+  s_6352b5ab475ac8::t_0ef5bc03a3a69b 67-72
+  s_6352b5ab475ac8::t_f4ad2015e8bac8 4,47-49,51-58
+  s_6352b5ab475ac8::t_e18adcb0e93610 7
+  s_6352b5ab475ac8::t_b3d30e01e1af2e 31-46
+  s_e2c5305a931bdd::t_0d903b11890985 17,59-61
+  s_6352b5ab475ac8::t_74281d935ea9fe 20-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9c304dcabd10d7c0611e98731a594a03574a8a66",
+  "prompts": {},
+  "sessions": {
+    "s_6352b5ab475ac8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    },
+    "s_e2c5305a931bdd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
