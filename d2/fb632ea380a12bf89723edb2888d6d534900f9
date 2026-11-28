@@ -1,0 +1,91 @@
+src/main/java/com/odysseusinc/athena/service/impl/SearchServiceImpl.java
+  s_e2c5305a931bdd::t_855409193d7d35 48
+src/main/java/com/odysseusinc/athena/service/impl/SolrServiceImpl.java
+  s_e2c5305a931bdd::t_855409193d7d35 28,55
+src/main/java/com/odysseusinc/athena/api/v1/controller/converter/vocabulary/VocabularyToUserVocabularyDTO.java
+  s_e2c5305a931bdd::t_855409193d7d35 27
+src/test/java/com/odysseusinc/athena/api/v1/controller/converter/SolrPaginationLimitTest.java
+  s_e2c5305a931bdd::t_855409193d7d35 6
+tools/solr/README.md
+  s_6352b5ab475ac8::t_a3eaada9941418 1-49
+src/test/java/com/odysseusinc/athena/service/concept/SolrConceptSearchAbstractTest.java
+  s_e2c5305a931bdd::t_855409193d7d35 14
+src/test/java/com/odysseusinc/athena/service/concept/SolrConceptStandardAndValidFirstSearchTest.java
+  s_e2c5305a931bdd::t_855409193d7d35 40
+src/test/java/com/odysseusinc/athena/service/support/TestQueryDebugUtils.java
+  s_e2c5305a931bdd::t_855409193d7d35 10
+src/test/java/com/odysseusinc/athena/api/v1/controller/converter/SolrFacetJsonTest.java
+  s_e2c5305a931bdd::t_855409193d7d35 23,39
+src/main/java/com/odysseusinc/athena/config/SolrConfig.java
+  s_e2c5305a931bdd::t_855409193d7d35 26,40
+src/test/java/com/odysseusinc/athena/service/concept/SolrConceptFuzzySearchTest.java
+  s_e2c5305a931bdd::t_855409193d7d35 32
+src/main/java/com/odysseusinc/athena/service/checker/MaxLimit.java
+  s_e2c5305a931bdd::t_855409193d7d35 30
+src/main/java/com/odysseusinc/athena/service/SolrService.java
+  s_e2c5305a931bdd::t_855409193d7d35 26
+src/test/resources/testdata/concepts-from-import-query.csv
+  s_e2c5305a931bdd::t_855409193d7d35 27
+src/main/java/com/odysseusinc/athena/api/v1/controller/converter/ConceptSearchResultToDTO.java
+  s_e2c5305a931bdd::t_855409193d7d35 40,78,81-83
+tools/solr/verify_snapshot.py
+  s_e2c5305a931bdd::t_855409193d7d35 1-85
+.github/workflows/pr-validation.yml
+  s_e2c5305a931bdd::t_855409193d7d35 38,45
+src/test/java/com/odysseusinc/athena/api/v1/controller/converter/SolrFilterEscapingTest.java
+  s_e2c5305a931bdd::t_855409193d7d35 23
+src/test/java/com/odysseusinc/athena/service/impl/SearchDebugAccessTest.java
+  s_e2c5305a931bdd::t_855409193d7d35 8
+src/main/java/com/odysseusinc/athena/service/impl/ConceptServiceImpl.java
+  s_e2c5305a931bdd::t_855409193d7d35 47
+src/test/java/com/odysseusinc/athena/api/v1/controller/converter/ConceptSearchSortingTest.java
+  s_e2c5305a931bdd::t_855409193d7d35 5
+src/main/java/com/odysseusinc/athena/api/v1/controller/converter/ConceptSearchDTOToSolrQuery.java
+  s_e2c5305a931bdd::t_855409193d7d35 46,48
+src/main/java/com/odysseusinc/athena/service/impl/solr/SearchResult.java
+  s_e2c5305a931bdd::t_855409193d7d35 26
+src/test/java/com/odysseusinc/athena/service/concept/SolrConceptDoNotCountDuplicationInFieldSearchTest.java
+  s_e2c5305a931bdd::t_855409193d7d35 36
+tools/solr/index_snapshot.py
+  s_e2c5305a931bdd::t_855409193d7d35 1-75
+pom.xml
+  s_e2c5305a931bdd::t_855409193d7d35 29,207-211,257
+src/test/java/com/odysseusinc/athena/service/concept/SolrInitializer.java
+  s_e2c5305a931bdd::t_855409193d7d35 25-26,28-31,35-37,39,43,46-47,50-66,70-85
+src/main/java/com/odysseusinc/athena/service/impl/QueryDebugUtils.java
+  s_e2c5305a931bdd::t_855409193d7d35 13
+src/main/resources/solr10/conf/mapping-solr.txt
+  s_e2c5305a931bdd::t_c8ca256678d5e8 1-6
+src/main/resources/solr10/conf/schema.xml
+  s_e2c5305a931bdd::t_e2419711bc1078 1-105
+src/main/resources/solr10/conf/solrconfig.xml
+  s_e2c5305a931bdd::t_50eca8331fb349 1-15
+src/main/resources/solr10/conf/stopwords.txt
+  s_e2c5305a931bdd::t_15a9583c2209df 1-14
+src/main/resources/solr10/conf/synonyms.txt
+  s_e2c5305a931bdd::t_395b783b002677 1-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d2fb632ea380a12bf89723edb2888d6d534900f9",
+  "prompts": {},
+  "sessions": {
+    "s_6352b5ab475ac8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    },
+    "s_e2c5305a931bdd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
