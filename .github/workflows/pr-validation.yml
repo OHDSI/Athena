@@ -35,14 +35,19 @@ jobs:
         run: |
           java -version
           mvn -v
-          # The suite starts four PostgreSQL testcontainers, so a working Docker engine is a
+          # The suite starts PostgreSQL and Solr testcontainers, so a working Docker engine is a
           # hard requirement rather than an optimisation. Fail here, with a legible message,
           # rather than inside Testcontainers' environment discovery.
           docker version --format 'Docker Engine {{.Server.Version}}, API {{.Server.APIVersion}}'
 
+      - name: Test Solr migration tools
+        run: |
+          python3 -B -m unittest discover -s tools/solr
+          python3 -B -m unittest discover -s tools/solr/benchmark
+
       - name: Build and run tests
         env:
-          # Four PostgreSQL containers plus an embedded Solr in one JVM.
+          # The suite runs separate PostgreSQL and Solr containers.
           MAVEN_OPTS: -Xmx3g
         # -PskipUi builds the backend alone. The front end is a separate concern and is
         # covered by the `package` job below.

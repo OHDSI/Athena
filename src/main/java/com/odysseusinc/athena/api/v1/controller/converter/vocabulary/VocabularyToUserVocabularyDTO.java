@@ -24,7 +24,7 @@ package com.odysseusinc.athena.api.v1.controller.converter.vocabulary;
 
 import static com.odysseusinc.athena.service.impl.VocabularyServiceImpl.CPT4_ID_V4;
 import static java.util.stream.Collectors.toList;
-import static org.apache.solr.common.StringUtils.isEmpty;
+import static org.apache.commons.lang3.StringUtils.isEmpty;
 
 import com.odysseusinc.athena.api.v1.controller.dto.vocabulary.UserVocabularyDTO;
 import com.odysseusinc.athena.api.v1.controller.dto.vocabulary.VocabularyDTO;

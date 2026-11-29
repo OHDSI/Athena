@@ -35,11 +35,9 @@ import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.solr.client.solrj.response.FacetField;
 import org.apache.solr.common.SolrDocument;
-import org.apache.solr.common.util.NamedList;
-import org.apache.solr.common.util.SimpleOrderedMap;
+import org.apache.solr.client.solrj.response.json.NestableJsonFacet;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
@@ -74,15 +72,15 @@ public class ConceptSearchResultToDTO {
 
     private Map<String, Map<String, Long>> buildFacets(SearchResult<SolrDocument> source, List<String> unavailableVocabularyIds) {
 
-        NamedList response = source.getSolrResponse().getResponse();
-        Map facetsMap = (Map) response.asMap(10).get("facets");
-
         Map<String, Map<String, Long>> facets = new HashMap<>();
         List<FacetField> facetFields = source.getSolrResponse().getFacetFields();
         if (facetFields != null) {
+            NestableJsonFacet jsonFacets = source.getSolrResponse().getJsonFacetingResponse();
 
             for (FacetField facetField : facetFields) {
-                HashMap<String, Long> facetOptionList = getFacetOptionList(facetsMap, facetField.getName());
+                Map<String, Long> facetOptionList = new HashMap<>();
+                jsonFacets.getBucketBasedFacets(getFacetLabel(facetField.getName())).getBuckets()
+                        .forEach(bucket -> facetOptionList.put((String) bucket.getVal(), bucket.getCount()));
                 if (VOCABULARY_ID.equals(facetField.getName())) {
                     facetOptionList.keySet().removeAll(unavailableVocabularyIds);
                 }
@@ -90,23 +88,6 @@ public class ConceptSearchResultToDTO {
             }
         }
         return facets;
-    }
-
-    @SuppressWarnings(value = "unchecked")
-    private HashMap<String, Long> getFacetOptionList(Map facets, String facetName) {
-
-        Map facetLabel = (Map) facets.get(getFacetLabel(facetName));
-        List<SimpleOrderedMap> buckets = (List<SimpleOrderedMap>) facetLabel.get("buckets");
-        HashMap<String, Long> facetOptionList = new HashMap<>();
-
-        buckets.forEach(each -> {
-            Map entry = each.asMap(2);
-            final String val = (String) entry.get("val");
-            final Long count = ((Integer) entry.get("count")).longValue();
-            facetOptionList.put(val, count);
-        });
-
-        return facetOptionList;
     }
 
     private PageRequest buildPageRequest(SearchResult source) {

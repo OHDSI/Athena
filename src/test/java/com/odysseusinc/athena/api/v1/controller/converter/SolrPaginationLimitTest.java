@@ -3,7 +3,7 @@ package com.odysseusinc.athena.api.v1.controller.converter;
 import com.odysseusinc.athena.api.v1.controller.dto.ConceptSearchDTO;
 import com.odysseusinc.athena.exceptions.ValidationException;
 import com.odysseusinc.athena.service.checker.LimitChecker;
-import org.apache.solr.client.solrj.SolrQuery;
+import org.apache.solr.client.solrj.request.SolrQuery;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.test.util.ReflectionTestUtils;

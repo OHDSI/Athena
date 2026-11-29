@@ -23,7 +23,7 @@
 package com.odysseusinc.athena.config;
 
 import org.apache.solr.client.solrj.SolrClient;
-import org.apache.solr.client.solrj.impl.HttpSolrClient;
+import org.apache.solr.client.solrj.impl.HttpJdkSolrClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,6 +37,6 @@ public class SolrConfig {
     @Bean(destroyMethod = "close")
     public SolrClient solrClient( @Value("${athena.solrServerUrl}") String serverUrl) {
 
-        return new HttpSolrClient.Builder(serverUrl + "/" + conceptCore).build();
+        return new HttpJdkSolrClient.Builder(serverUrl).withDefaultCollection(conceptCore).build();
     }
 }

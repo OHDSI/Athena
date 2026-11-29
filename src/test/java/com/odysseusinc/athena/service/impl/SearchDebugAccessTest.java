@@ -5,7 +5,7 @@ import com.odysseusinc.athena.api.v1.controller.converter.ConceptSearchResultToD
 import com.odysseusinc.athena.api.v1.controller.dto.ConceptSearchDTO;
 import com.odysseusinc.athena.service.SolrService;
 import com.odysseusinc.athena.service.VocabularyConversionService;
-import org.apache.solr.client.solrj.SolrQuery;
+import org.apache.solr.client.solrj.request.SolrQuery;
 import org.apache.solr.client.solrj.response.QueryResponse;
 import org.apache.solr.common.SolrDocumentList;
 import org.junit.jupiter.api.AfterEach;

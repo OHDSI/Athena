@@ -27,10 +27,9 @@ and is included here as the `ui` submodule, built from source during packaging.
 - PostgreSQL with four databases: `athena_db`, `athena_cdm_v4_5`, `athena_cdm_v5` (port 5432)
   and `athena_cdm_v5_history` (port 5433). Flyway creates every schema on first start, so they
   only need to exist and be empty.
-- Solr with a `concepts` core on port 8984. Its configuration is assembled from two trees:
-  `src/main/resources/solr` supplies `managed-schema` and `solrconfig.xml`, but that schema
-  references `lang/*.txt`, `stopwords.txt` and `synonyms.txt`, which live under
-  `src/test/resources`. Neither is a complete configset on its own.
+- Apache Solr 10.1.0 with a standalone `concepts` core. The complete configset lives in
+  `src/main/resources/solr10`. Follow the [index build and verification guide](tools/solr/README.md)
+  to create the core and load a vocabulary snapshot.
 
 ### Build and run
 
@@ -117,8 +116,7 @@ License and download notifications use the existing `spring.mail.*` settings. Co
 mvn test          # requires a running Docker engine
 ```
 
-The suite starts four PostgreSQL testcontainers and an embedded Solr; no external services are
-needed. Tests must leave the working tree unmodified - CI enforces this.
+The suite starts PostgreSQL and Solr 10.1.0 through Testcontainers. Tests must leave the working tree unmodified - CI enforces this.
 
 ---
 
