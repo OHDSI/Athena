@@ -1,0 +1,19 @@
+pom.xml
+  s_c3aac454aa055e::t_7b413d4a8d2972 109-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e87cb504ff324274161f7e6dd2a8fe9d4b7b728d",
+  "prompts": {},
+  "sessions": {
+    "s_c3aac454aa055e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
