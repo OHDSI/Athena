@@ -1,0 +1,56 @@
+tools/solr/benchmark/test_compare.py
+  s_e2c5305a931bdd::t_b279b74e0a3e74 1-33
+tools/solr/benchmark/test_rehearse_publication.py
+  s_6352b5ab475ac8::t_cccf3753a7ba29 24,110
+  s_e2c5305a931bdd::t_b279b74e0a3e74 6,122-175,201-216
+  s_e2c5305a931bdd::t_2d5bfb6538b65b 1,9,176-200
+  s_e2c5305a931bdd::t_060ed4088c87a4 217
+tools/solr/benchmark/rehearse_publication.py
+  s_e2c5305a931bdd::t_b279b74e0a3e74 217
+  s_6352b5ab475ac8::t_cccf3753a7ba29 6,25,30-31,47,71-95,107-117,119,121-126,133,198-199,201-205,223,232-234,237,245,248,255-265,275-276,282-283,289,292-293,298,301-308,341-342
+tools/solr/README.md
+  s_e2c5305a931bdd::t_b279b74e0a3e74 107-108
+  s_e2c5305a931bdd::t_e4122c2986cae0 88,106,122-124,128-133
+src/test/java/com/odysseusinc/athena/service/concept/SolrInitializer.java
+  s_63ce6f0517ac1e::t_c636c7b266d556 55,57-59,62,64-75
+tools/solr/benchmark/assess_peak.py
+  s_63ce6f0517ac1e::t_141fe50523a207 23,36-39,41,43
+tools/solr/benchmark/compare.py
+  s_63ce6f0517ac1e::t_83259bc833719e 22,97-98
+tools/solr/benchmark/run.py
+  s_63ce6f0517ac1e::t_123a52ee4380e4 61,109-110,122
+tools/solr/benchmark/stage_replay.py
+  s_63ce6f0517ac1e::t_852d5c2227479f 11-12,17-25,41,44,70-71,95-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "31697e2f49bed8ff2c5be67a55751ef4a5b9ed3c",
+  "prompts": {},
+  "sessions": {
+    "s_6352b5ab475ac8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    },
+    "s_63ce6f0517ac1e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a226c7-d81a-75b3-994b-98166e7ffc54",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    },
+    "s_e2c5305a931bdd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
