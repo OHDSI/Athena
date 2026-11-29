@@ -11,7 +11,7 @@ import com.odysseusinc.athena.service.impl.ConceptSearchQueryPartCreator;
 import com.odysseusinc.athena.service.impl.QueryDebugUtils;
 import java.io.IOException;
 import java.util.Collections;
-import org.apache.solr.client.solrj.SolrQuery;
+import org.apache.solr.client.solrj.request.SolrQuery;
 import org.apache.solr.client.solrj.SolrServerException;
 import org.apache.solr.client.solrj.response.QueryResponse;
 import org.apache.solr.common.SolrDocumentList;

@@ -22,162 +22,78 @@
 package com.odysseusinc.athena.service.concept;
 
 import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileReader;
-import java.io.IOException;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Properties;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
-import javax.xml.transform.Result;
-import javax.xml.transform.Source;
-import javax.xml.transform.Transformer;
-import javax.xml.transform.TransformerException;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
-import org.apache.commons.io.FileUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.solr.client.solrj.embedded.EmbeddedSolrServer;
+import java.util.Locale;
+import java.util.Objects;
+import org.apache.solr.client.solrj.SolrClient;
+import org.apache.solr.client.solrj.impl.HttpJdkSolrClient;
 import org.apache.solr.common.SolrInputDocument;
-import org.apache.solr.core.CoreContainer;
-import org.apache.solr.core.NodeConfig;
-import org.apache.solr.core.SolrXmlConfig;
-import org.assertj.core.util.Files;
 import org.junit.rules.ExternalResource;
 import org.junit.rules.TestRule;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
-import org.xml.sax.SAXException;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.utility.MountableFile;
 
-/**
- * Solr have to be initialized only ONCE for all unit tests!!
- *
- * This initializer creates an instance of the EmbeddedSolrServer and populates it with data. The data from `concepts-from-import-query.csv`.
- * This CSV file represents the result from the Solr import query.
- */
+/** Shared across the search tests in one JVM. Testcontainers owns the container lifecycle. */
 public class SolrInitializer extends ExternalResource {
 
-    private static final String CONCEPTS_CSV = "/testdata/concepts-from-import-query.csv";
-
-    /** Read-only inputs: nothing is written back to either. See {@link #initSolr()}. */
-    private static final String TEST_SOLR_RESOURCES = "src/test/resources/testdata/solr";
-
-    private static final String MAIN_SOLR_CONF_RESOURCES = "src/main/resources/solr";
-
-
-    public static EmbeddedSolrServer server;
-
     public static final TestRule INSTANCE = new SolrInitializer();
-    private AtomicBoolean started = new AtomicBoolean();
+    public static SolrClient server;
 
     @Override
-    protected void before() throws Throwable {
-        if (!started.compareAndSet(false, true)) {
+    protected synchronized void before() throws Exception {
+        if (server != null) {
             return;
         }
-        this.initSolr();
-    }
-
-    /**
-     * This used to stage the configuration inside {@code src/test/resources} — it
-     * copied {@code src/main/resources/solr} over the committed test tree and then rewrote
-     * {@code solrconfig.xml} in place — before copying the result to a temp directory to
-     * actually run from. So every test run mutated the working tree, and only converged back
-     * to the committed bytes by coincidence.
-     * <p>
-     * The staging now happens in the temp directory instead. The two source trees are read
-     * only, and the layering is unchanged: the committed test tree supplies {@code solr.xml},
-     * {@code core.properties} and the analysis resources ({@code lang/}, {@code stopwords.txt},
-     * {@code synonyms.txt}, {@code protwords.txt}), then the main configuration is copied over
-     * the top of it, then {@code /dataimport} is stripped.
-     */
-    private void initSolr() throws Exception {
-
-        Path tempSolrRoot = Files.newTemporaryFolder().toPath();
-        FileUtils.copyDirectory(Paths.get(TEST_SOLR_RESOURCES).toFile(), tempSolrRoot.toFile());
-        FileUtils.copyDirectory(new File(MAIN_SOLR_CONF_RESOURCES),
-                tempSolrRoot.resolve("concepts").resolve("conf").toFile());
-
-        this.removeUnnecessarySolrConfigurations(tempSolrRoot);
-        this.runEmbeddedSolr(tempSolrRoot);
-    }
-
-    private void runEmbeddedSolr(Path tempSolrRoot) throws Exception {
-
-        NodeConfig cfg = SolrXmlConfig.fromSolrHome(tempSolrRoot, new Properties());
-        server = new EmbeddedSolrServer(cfg, "concepts");
-        reindexTestConcepts();
-    }
-
-    private void removeUnnecessarySolrConfigurations(Path tempSolrRoot) throws ParserConfigurationException, SAXException, IOException, TransformerException {
-
-        final File solrConfig = tempSolrRoot.resolve("concepts").resolve("conf")
-                .resolve("solrconfig.xml").toFile();
-
-        Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(solrConfig);
-        final Node config = doc.getElementsByTagName("config").item(0);
-        this.removeElementByAttributeValue(config, "name", "/dataimport");
-
-        TransformerFactory.newInstance().newTransformer()
-                .transform(
-                        new DOMSource(doc),
-                        new StreamResult(solrConfig));
-    }
-
-    private void removeElementByAttributeValue(Node config, String attribute, String attributeValue) {
-
-        final NodeList configNodes = config.getChildNodes();
-        IntStream.range(0, configNodes.getLength()).mapToObj(configNodes::item)
-                .filter(Element.class::isInstance)
-                .map(Element.class::cast)
-                .filter(element -> StringUtils.equals(element.getAttribute(attribute), attributeValue))
-                .findAny()
-                .ifPresent(config::removeChild);
-    }
-
-    private void reindexTestConcepts() throws Exception {
-
-        server.deleteByQuery("*:*");
-        server.add(getSolrDocsFromResource());
-        server.commit();
+        GenericContainer<?> container = new GenericContainer<>("solr:10.1.0")
+                .withExposedPorts(8983)
+                .withCopyFileToContainer(MountableFile.forClasspathResource("solr10"), "/athena-config")
+                .withCommand("solr-precreate", "concepts", "/athena-config")
+                .waitingFor(Wait.forHttp("/solr/concepts/select?q=*:*&rows=0"));
+        SolrClient client = null;
+        try {
+            container.start();
+            String url = "http://" + container.getHost() + ":" + container.getMappedPort(8983) + "/solr";
+            client = new HttpJdkSolrClient.Builder(url).withDefaultCollection("concepts").build();
+            client.add(getSolrDocsFromResource());
+            client.commit();
+            server = client;
+        } catch (Exception ex) {
+            if (client != null) {
+                try {
+                    client.close();
+                } catch (Exception cleanup) {
+                    ex.addSuppressed(cleanup);
+                }
+            }
+            try {
+                container.stop();
+            } catch (Exception cleanup) {
+                ex.addSuppressed(cleanup);
+            }
+            throw ex;
+        }
     }
 
     private List<SolrInputDocument> getSolrDocsFromResource() throws Exception {
-
-        // The fixture is plain ';'-delimited with no quoting or escaping, so splitting is
-        // equivalent to a CSV parse here and avoids a dependency purely for tests. The
-        // vendored opencsv it used to rely on cannot run on Java 9+.
-        try (BufferedReader reader = new BufferedReader(
-                new FileReader(SolrConceptPhraseSearchTest.class.getResource(CONCEPTS_CSV).getPath()))) {
-            return reader.lines()
-                    .filter(line -> !line.trim().isEmpty())
-                    .map(line -> line.split(";", -1))
-                    .map(strings -> {
-                        SolrInputDocument doc = new SolrInputDocument();
-                        doc.addField("concept_id", strings[0]);
-                        doc.addField("concept_code", strings[1]);
-                        doc.addField("concept_name", strings[2]);
-                        doc.addField("concept_class_id", strings[3]);
-                        doc.addField("domain_id", strings[4]);
-                        doc.addField("vocabulary_id", strings[5]);
-                        doc.addField("standard_concept", strings[6]);
-                        doc.addField("invalid_reason", strings[7]);
-                        doc.addField("domain_name", strings[8]);
-                        doc.addField("vocabulary_name", strings[9]);
-                        doc.addField("concept_synonym_n", strings[10]);
-                        return doc;
-
-                    })
-                    .collect(Collectors.toList());
+        var stream = Objects.requireNonNull(getClass().getResourceAsStream("/testdata/concepts-from-import-query.csv"));
+        try (var reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            return reader.lines().filter(line -> !line.isBlank()).map(line -> {
+                String[] values = line.split(";", -1);
+                SolrInputDocument doc = new SolrInputDocument();
+                doc.addField("id", String.format(Locale.ROOT, "%010d", Long.parseLong(values[0])));
+                String[] fields = {"concept_id", "concept_code", "concept_name", "concept_class_id", "domain_id",
+                        "vocabulary_id", "standard_concept", "invalid_reason", "domain_name", "vocabulary_name",
+                        "concept_synonym_name"};
+                for (int i = 0; i < fields.length; i++) {
+                    if (!values[i].isEmpty()) {
+                        doc.addField(fields[i], values[i]);
+                    }
+                }
+                return doc;
+            }).toList();
         }
     }
-
 }

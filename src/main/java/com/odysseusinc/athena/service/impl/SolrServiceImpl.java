@@ -25,7 +25,7 @@ package com.odysseusinc.athena.service.impl;
 import com.odysseusinc.athena.service.SolrService;
 import java.io.IOException;
 import org.apache.solr.client.solrj.SolrClient;
-import org.apache.solr.client.solrj.SolrQuery;
+import org.apache.solr.client.solrj.request.SolrQuery;
 import org.apache.solr.client.solrj.SolrRequest;
 import org.apache.solr.client.solrj.SolrServerException;
 import org.apache.solr.client.solrj.request.QueryRequest;
@@ -52,8 +52,7 @@ public class SolrServiceImpl implements SolrService {
     @Override
     public QueryResponse search(SolrQuery solrQuery) throws IOException, SolrServerException {
 
-        SolrRequest<QueryResponse> req = new QueryRequest(solrQuery);
-        req.setMethod(SolrRequest.METHOD.POST);
+        SolrRequest<QueryResponse> req = new QueryRequest(solrQuery, SolrRequest.METHOD.POST);
         req.setBasicAuthCredentials(solrUser, solrPassword);
         return req.process(solrClient);
     }

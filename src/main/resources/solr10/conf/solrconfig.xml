@@ -1,0 +1,15 @@
+<config>
+  <luceneMatchVersion>10.4</luceneMatchVersion>
+  <schemaFactory class="ClassicIndexSchemaFactory"/>
+  <updateHandler class="solr.DirectUpdateHandler2">
+    <updateLog/>
+  </updateHandler>
+  <query>
+    <filterCache class="solr.CaffeineCache" size="512"/>
+    <queryResultCache class="solr.CaffeineCache" size="512"/>
+    <documentCache class="solr.CaffeineCache" size="512"/>
+  </query>
+  <requestHandler name="/select" class="solr.SearchHandler">
+    <lst name="defaults"><str name="df">_text_</str></lst>
+  </requestHandler>
+</config>
