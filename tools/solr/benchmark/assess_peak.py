@@ -20,7 +20,7 @@ def assess(samples, p95_limit, p99_limit):
     }
 
 
-def interval(path, start, end, requests_per_minute, *, live=False):
+def interval(path, start, end, requests_per_minute, *, live=False, monotonic=False):
     samples = []
     next_start = None
     with path.open() as stream:
@@ -33,11 +33,14 @@ def interval(path, start, end, requests_per_minute, *, live=False):
                 raise ValueError("Expected complete refresh replay windows")
             if not math.isclose(window["rate"], requests_per_minute / 60, rel_tol=1e-9):
                 raise ValueError("Replay rate differs from the requested rate")
-            if next_start is not None and abs(window["start"] - next_start) > 0.001:
+            first = window["monotonic_start"] if monotonic else window["start"]
+            if not math.isfinite(first) or not math.isfinite(window["start"]):
+                raise ValueError("Replay window start must be finite")
+            if next_start is not None and abs(first - next_start) > 0.001:
                 raise ValueError("Gap or overlap in scheduled replay arrivals")
-            next_start = window["start"] + window["count"] / window["rate"]
+            next_start = first + window["count"] / window["rate"]
             for i, sample in enumerate(window["samples"]):
-                due = window["start"] + i / window["rate"]
+                due = first + i / window["rate"]
                 if start <= due < end:
                     samples.append(sample)
     return samples

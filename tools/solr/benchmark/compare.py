@@ -19,7 +19,7 @@ def read(path):
 def sql_expected(groups, params, hidden):
     facets = {field: {} for field in DIMENSIONS}
     total = 0
-    selected = {key: value if isinstance(value, list) else [value] for key, value in params.items()}
+    selected = {key: value if isinstance(value, list) else [value] for key, value in params.items() if value != []}
     for row in groups:
         count = row[-1]
         # mincount=0 retains indexed terms even when every document in a bucket is hidden.
@@ -94,6 +94,8 @@ def latency(directory):
         schedules = {}
         for version in (8, 10):
             rounds = [read(directory / f"{profile}{version}-{r}.json") for r in (1, 2)]
+            if rounds[0]["rate"] != rounds[1]["rate"]:
+                raise ValueError(f"Mixed offered rates for {profile} on Solr {version}")
             schedules[version] = [
                 (r["rate"], r["count"], r["offset"], r["trace_sha256"], r.get("profile_sha256"))
                 for r in rounds

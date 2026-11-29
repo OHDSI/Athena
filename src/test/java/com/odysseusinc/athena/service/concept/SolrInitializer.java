@@ -52,18 +52,29 @@ public class SolrInitializer extends ExternalResource {
                 .withCopyFileToContainer(MountableFile.forClasspathResource("solr10"), "/athena-config")
                 .withCommand("solr-precreate", "concepts", "/athena-config")
                 .waitingFor(Wait.forHttp("/solr/concepts/select?q=*:*&rows=0"));
-        container.start();
-        String url = "http://" + container.getHost() + ":" + container.getMappedPort(8983) + "/solr";
-        SolrClient client = new HttpJdkSolrClient.Builder(url).withDefaultCollection("concepts").build();
+        SolrClient client = null;
         try {
+            container.start();
+            String url = "http://" + container.getHost() + ":" + container.getMappedPort(8983) + "/solr";
+            client = new HttpJdkSolrClient.Builder(url).withDefaultCollection("concepts").build();
             client.add(getSolrDocsFromResource());
             client.commit();
+            server = client;
         } catch (Exception ex) {
-            client.close();
-            container.stop();
+            if (client != null) {
+                try {
+                    client.close();
+                } catch (Exception cleanup) {
+                    ex.addSuppressed(cleanup);
+                }
+            }
+            try {
+                container.stop();
+            } catch (Exception cleanup) {
+                ex.addSuppressed(cleanup);
+            }
             throw ex;
         }
-        server = client;
     }
 
     private List<SolrInputDocument> getSolrDocsFromResource() throws Exception {

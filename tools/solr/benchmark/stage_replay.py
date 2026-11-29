@@ -8,9 +8,19 @@ import math
 import os
 from pathlib import Path
 import time
-from urllib.request import Request, urlopen
+import sys
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from run import Client, timed_request
+
+
+class RejectRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+# Authenticated calls go directly to the configured server.
+direct_http = build_opener(ProxyHandler({}), RejectRedirects())
 
 
 class StagingClient(Client):
@@ -28,10 +38,10 @@ class StagingClient(Client):
                 headers={"Content-Type": "application/json"},
                 data=json.dumps({"email": email, "password": password}).encode(),
             )
-            with urlopen(login, timeout=90) as response:
+            with direct_http.open(login, timeout=90) as response:
                 token = json.load(response)["result"]["token"]
             headers = {"Athena-Auth-Token": token}
-            with urlopen(Request(base + "/api/v1/users/me", headers=headers), timeout=90) as response:
+            with direct_http.open(Request(base + "/api/v1/users/me", headers=headers), timeout=90) as response:
                 if json.load(response)["username"] != email:
                     raise ValueError(f"Unexpected staging identity for {identity}")
             self.headers[identity] = headers
@@ -57,7 +67,8 @@ def refresh_load(client, trace, stop_file, requests_per_minute):
         rows = [f.result() for f in futures]
         elapsed = max(i / rate + row["latency_ms"] / 1000 for i, row in enumerate(rows))
         start = epoch + start_index / rate
-        print(json.dumps(dict(label="refresh", start=start, end=start + elapsed, count=len(rows),
+        print(json.dumps(dict(label="refresh", start=start, end=start + elapsed,
+                              monotonic_start=clock + start_index / rate, count=len(rows),
                               offset=start_index % len(trace), rate=rate, samples=rows)), flush=True)
 
     with ThreadPoolExecutor(max_workers=16) as pool:
@@ -81,6 +92,11 @@ def refresh_load(client, trace, stop_file, requests_per_minute):
                 window = []
             while windows and all(f.done() for f in windows[0][1]):
                 emit(*windows.popleft())
+            if len(windows) >= 2:
+                # A stuck request can outlive socket idle timeouts. This dedicated CLI
+                # must exit without joining blocked executor threads.
+                print("Replay stalled: two minute windows await completion", file=sys.stderr, flush=True)
+                os._exit(1)
         if window:
             windows.append((issued - len(window), window))
         for start_index, futures in windows:

@@ -3,6 +3,7 @@
 import argparse
 import base64
 import csv
+from datetime import datetime
 import fcntl
 import hashlib
 import io
@@ -21,12 +22,13 @@ from urllib.request import Request, urlopen
 
 from assess_peak import assess, interval
 from compare import sql_expected
-from stage_replay import StagingClient
+from stage_replay import StagingClient, direct_http
 
 
 class CorePair:
     def __init__(self, args):
-        self.url = args.solr_url.rstrip("/") + "/admin/cores"
+        self.base = args.solr_url.rstrip("/")
+        self.url = self.base + "/admin/cores"
         self.names = (args.serving, args.candidate)
         self.original = tuple(PurePosixPath(p) for p in (args.original_dir, args.candidate_dir))
         if (self.names[0] == self.names[1] or self.original[0] == self.original[1]
@@ -42,7 +44,7 @@ class CorePair:
     def call(self, action, **params):
         url = self.url + "?" + urlencode(dict(action=action, wt="json", **params))
         req = Request(url, method="POST" if action == "SWAP" else "GET", headers=self.headers)
-        with urlopen(req, timeout=60) as response:
+        with direct_http.open(req, timeout=60) as response:
             result = json.load(response)
         if result["responseHeader"]["status"] != 0:
             raise RuntimeError(f"Solr {action} failed")
@@ -66,6 +68,31 @@ class CorePair:
         finally:
             os.close(fd)
 
+    def write_pending(self, operation):
+        tmp = tempfile.NamedTemporaryFile(mode="w", dir=self.pending.parent, delete=False)
+        try:
+            with tmp:
+                json.dump(operation, tmp)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+            os.replace(tmp.name, self.pending)
+        except BaseException:
+            try:
+                Path(tmp.name).unlink(missing_ok=True)
+            except OSError as cleanup:
+                print(f"Could not remove temporary journal: {cleanup}", file=sys.stderr)
+            raise
+        self.sync_journal_directory()
+
+    def jvm_start(self):
+        req = Request(self.base + "/admin/info/system?wt=json", headers=self.headers)
+        with direct_http.open(req, timeout=60) as response:
+            info = json.load(response)
+        started = datetime.fromisoformat(info["jvm"]["jmx"]["startTime"].replace("Z", "+00:00"))
+        if started.tzinfo is None:
+            raise ValueError("Expected a timezone in the Solr JVM start time")
+        return started.timestamp()
+
     def settle(self, *, recovering=False):
         """Reconcile a submitted SWAP before deciding whether another is necessary."""
         if not self.pending.exists():
@@ -77,26 +104,33 @@ class CorePair:
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
             state = self.call("REQUESTSTATUS", requestid=request_id)["STATUS"].lower()
+            if recovering and state == "notfound":
+                # Capture the process identity *after* the submission attempt. On a
+                # direct standalone endpoint a terminated JVM cannot execute queued work.
+                current = self.jvm_start()
+                if "untracked_jvm_start" not in operation:
+                    operation["untracked_jvm_start"] = current
+                    self.write_pending(operation)
+                if current == operation["untracked_jvm_start"]:
+                    raise RuntimeError(f"Untracked SWAP {request_id}; retry restore after it settles "
+                                       "or after restarting this dedicated Solr JVM")
+                break
             if state in ("completed", "failed"):
-                self.pending.unlink()
-                self.sync_journal_directory()
-                if state == "failed" and not recovering:
-                    raise RuntimeError(f"Solr SWAP {request_id} failed")
-                return
+                break
             time.sleep(0.5)
-        raise RuntimeError(f"Unconfirmed SWAP {request_id}; inspect REQUESTSTATUS before recovery")
+        else:
+            raise RuntimeError(f"Unconfirmed SWAP {request_id}; inspect REQUESTSTATUS before recovery")
+        self.pending.unlink()
+        self.sync_journal_directory()
+        if state == "failed" and not recovering:
+            raise RuntimeError(f"Solr SWAP {request_id} failed")
 
     def move(self, source, target):
         self.settle()
         if self.mapping() != source:
             raise RuntimeError(f"Expected {source} before {target}")
         request_id = "athena-" + uuid.uuid4().hex
-        with tempfile.NamedTemporaryFile(mode="w", dir=self.pending.parent, delete=False) as tmp:
-            json.dump({"id": request_id, "pair": self.identity}, tmp)
-            tmp.flush()
-            os.fsync(tmp.fileno())
-        os.replace(tmp.name, self.pending)
-        self.sync_journal_directory()
+        self.write_pending({"id": request_id, "pair": self.identity})
         # Keep the request ID if the reply is lost. Recovery polls it before another SWAP.
         self.call("SWAP", core=self.names[0], other=self.names[1], **{"async": request_id})
         self.settle()
@@ -161,10 +195,14 @@ class ServingChecks:
                 raise ValueError("Unexpected extra UCUM export row")
 
 
-def latency(args, path, start, end=float("inf"), live=False):
-    samples = interval(path, start, end, args.requests_per_minute, live=live)
+def latency(args, path, start, end=float("inf"), live=False, transition_phase=False):
+    samples = interval(path, start, end, args.requests_per_minute, live=live, monotonic=True)
     result = assess(samples, args.p95_ms, args.p99_ms)
-    result["passed"] = result["passed"] and len(samples) >= args.requests_per_minute
+    if transition_phase:
+        # Transitions may finish between scheduled arrivals.
+        result["passed"] = not samples or result["passed"]
+    else:
+        result["passed"] = result["passed"] and len(samples) >= args.requests_per_minute
     return result
 
 
@@ -176,13 +214,13 @@ def wait_gate(args, path, start, process, cancelled):
         if process.poll() is not None:
             raise RuntimeError(f"Replay exited unexpectedly ({process.returncode})")
         result = latency(args, path, start, live=True)
-        if result["errors"] or result["scheduled"] >= args.requests_per_minute:
+        if result["errors"] or (result["scheduled"] >= args.requests_per_minute and time.monotonic() >= start + 60):
             return result
         time.sleep(1)
     raise TimeoutError("No complete peak minute in four minutes")
 
 
-def transition(pair, check, gate, record):
+def transition(pair, check, gate, record, cancelled):
     if pair.mapping() != "original":
         raise RuntimeError("Expected the original serving mapping before rehearsal")
     record("preflight")
@@ -191,9 +229,12 @@ def transition(pair, check, gate, record):
     record("preflight_gate", result=preflight)
     if not preflight["passed"]:
         raise RuntimeError("Preflight peak gate failed")
-    published = record("publish")
+    publishing = record("publish")
+    if cancelled():
+        raise InterruptedError("Rehearsal cancelled before publication")
     try:
         pair.move("original", "candidate")
+        published = record("candidate_confirmed")
         check("candidate")
         candidate = gate(published)
         record("candidate_gate", result=candidate)
@@ -201,16 +242,27 @@ def transition(pair, check, gate, record):
             raise RuntimeError("Candidate peak gate failed")
     finally:
         try:
-            rolled_back = record("rollback")
+            rolling_back = record("rollback")
         finally:
             pair.restore()
+        rolled_back = record("rollback_confirmed")
         check("original")
         record("original_verified")
     rollback = gate(rolled_back)
     record("rollback_gate", result=rollback)
     if not rollback["passed"]:
         raise RuntimeError("Rollback peak gate failed")
-    return published, rolled_back
+    return publishing, published, rolling_back, rolled_back
+
+
+def stop_replay(process, stop):
+    try:
+        stop.touch()
+        process.wait(timeout=360)
+    except (OSError, subprocess.TimeoutExpired):
+        process.kill()
+        process.wait()
+        raise
 
 
 def rehearse(args, pair, directory, cancelled):
@@ -220,39 +272,40 @@ def rehearse(args, pair, directory, cancelled):
         raise ValueError("Expected a nonempty array of Athena query objects")
     if pair.mapping() != "original":
         raise RuntimeError("Expected the original serving mapping")
+    with tempfile.NamedTemporaryFile(dir=directory, prefix="trace-", suffix=".json", delete=False) as snapshot:
+        snapshot.write(trace)
     check = ServingChecks(args)
     path = directory / "replay.jsonl"
     stop = directory / "stop"
     with (directory / "events.jsonl").open("x", buffering=1) as events:
         def record(event, **details):
-            now = time.time()
-            print(json.dumps(dict(time=now, event=event, **details)), file=events, flush=True)
+            now = time.monotonic()
+            print(json.dumps(dict(time=time.time(), monotonic=now, event=event, **details)), file=events, flush=True)
             return now
 
         record("start", trace_sha256=hashlib.sha256(trace).hexdigest())
         with path.open("xb") as out:
             cmd = [sys.executable, str(Path(__file__).with_name("stage_replay.py")),
-                   args.athena_url, str(args.trace), "--requests-per-minute", str(args.requests_per_minute), "--stop-file", str(stop)]
+                   args.athena_url, snapshot.name, "--requests-per-minute", str(args.requests_per_minute), "--stop-file", str(stop)]
             process = subprocess.Popen(cmd, stdout=out, start_new_session=True)
             try:
-                bounds = transition(pair, check, lambda start: wait_gate(args, path, start, process, cancelled), record)
+                bounds = transition(pair, check, lambda start: wait_gate(args, path, start, process, cancelled),
+                                    record, cancelled)
             except Exception as error:
                 record("failed", reason=str(error))
                 raise
             finally:
-                stop.touch()
-                try:
-                    process.wait(timeout=360)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait()
-                    raise
+                stop_replay(process, stop)
         if process.returncode:
             raise RuntimeError(f"Replay failed during drain ({process.returncode})")
-        published, rolled_back = bounds
-        phases = {phase: latency(args, path, begin, end) for phase, begin, end in (
-            ("before", float("-inf"), published), ("candidate", published, rolled_back),
-            ("rollback", rolled_back, float("inf")))}
+        publishing, published, rolling_back, rolled_back = bounds
+        phases = {phase: latency(args, path, begin, end, transition_phase=is_transition)
+                  for phase, begin, end, is_transition in (
+                      ("before", float("-inf"), publishing, False),
+                      ("publishing", publishing, published, True),
+                      ("candidate", published, rolling_back, False),
+                      ("restoring", rolling_back, rolled_back, True),
+                      ("rollback", rolled_back, float("inf"), False))}
         record("final_gates", phases=phases)
         print(json.dumps(phases))
         if cancelled():
@@ -285,7 +338,8 @@ def main():
         if not all(n is not None and math.isfinite(n) and n > 0 for n in (args.p95_ms, args.p99_ms)):
             parser.error("rehearse requires finite, positive --p95-ms and --p99-ms")
     pair = CorePair(args)
-    args.runs_dir.mkdir(parents=True, exist_ok=True)
+    if not args.runs_dir.is_dir():
+        parser.error("--runs-dir must be an existing durable directory")
     lock_fd = os.open(args.runs_dir, os.O_RDONLY)
     try:
         fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

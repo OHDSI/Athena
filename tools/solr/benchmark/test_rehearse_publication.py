@@ -1,11 +1,12 @@
+import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, call, patch
 
 from assess_peak import interval
-from rehearse_publication import CorePair, latency, transition
+from rehearse_publication import CorePair, latency, rehearse, stop_replay, transition
 
 
 class PublicationTest(unittest.TestCase):
@@ -20,7 +21,7 @@ class PublicationTest(unittest.TestCase):
                 raise ValueError("marker mismatch")
 
         gate = Mock(side_effect=[{"passed": value} for value in results])
-        return transition(self.pair, check, gate, lambda event, **details: 123)
+        return transition(self.pair, check, gate, lambda event, **details: 123, lambda: False)
 
     def test_rejected_preflight_does_not_publish(self):
         with self.assertRaisesRegex(RuntimeError, "Preflight"):
@@ -106,7 +107,7 @@ class PublicationTest(unittest.TestCase):
     def test_gate_uses_supplied_rate_and_limits(self):
         args = Mock(requests_per_minute=3, p95_ms=20, p99_ms=30)
         samples = [{"ok": True, "latency_ms": n} for n in (1, 3, 15)]
-        window = {"label": "refresh", "samples": samples, "start": 10, "count": 3, "rate": 3 / 60}
+        window = {"label": "refresh", "samples": samples, "start": 1000, "monotonic_start": 10, "count": 3, "rate": 3 / 60}
         with TemporaryDirectory() as directory:
             path = Path(directory) / "replay.jsonl"
             path.write_text(json.dumps(window) + "\n")
@@ -117,6 +118,102 @@ class PublicationTest(unittest.TestCase):
             args.requests_per_minute = 4
             with self.assertRaisesRegex(ValueError, "rate"):
                 latency(args, path, 10, 70)
+
+    def test_cancel_at_publication_boundary(self):
+        pair = Mock()
+        pair.mapping.return_value = "original"
+        with self.assertRaises(InterruptedError):
+            transition(pair, Mock(), lambda start: {"passed": True}, Mock(), lambda: True)
+        pair.move.assert_not_called()
+        pair.restore.assert_not_called()
+
+    def test_gates_start_at_confirmed_mappings(self):
+        pair = Mock()
+        pair.mapping.return_value = "original"
+        log = []
+        pair.move.side_effect = lambda *args: log.append("swap")
+        pair.restore.side_effect = lambda: log.append("restore")
+
+        def record(event, **details):
+            log.append(event)
+            return len(log)
+
+        gate = Mock(return_value={"passed": True})
+        bounds = transition(pair, Mock(), gate, record, lambda: False)
+        self.assertEqual(bounds, tuple(log.index(event) + 1 for event in
+                                      ("publish", "candidate_confirmed", "rollback", "rollback_confirmed")))
+        self.assertLess(log.index("swap"), log.index("candidate_confirmed"))
+        self.assertLess(log.index("restore"), log.index("rollback_confirmed"))
+        self.assertEqual(gate.call_args_list, [call(float("-inf")), call(bounds[1]), call(bounds[3])])
+
+    def test_untracked_swap_requires_a_new_jvm_before_mapping(self):
+        with TemporaryDirectory() as directory:
+            pair = CorePair(Mock(solr_url="http://localhost:8983/solr", serving="live", candidate="next",
+                                 original_dir="/data/live", candidate_dir="/data/next", runs_dir=Path(directory)))
+            pair.write_pending({"id": "lost", "pair": pair.identity})
+            pair.call = Mock(return_value={"STATUS": "notfound"})
+            pair.jvm_start = Mock(side_effect=[10, 10, 20])
+            pair.mapping = Mock(return_value="original")
+            for _ in range(2):
+                with self.assertRaisesRegex(RuntimeError, "Untracked SWAP"):
+                    pair.restore()
+                pair.mapping.assert_not_called()
+                self.assertTrue(pair.pending.exists())
+            pair.restore()
+            pair.mapping.assert_called_once()
+            self.assertFalse(pair.pending.exists())
+
+    def test_failed_replace_preserves_existing_journal(self):
+        with TemporaryDirectory() as directory:
+            pair = CorePair(Mock(solr_url="http://localhost:8983/solr", serving="live", candidate="next",
+                                 original_dir="/data/live", candidate_dir="/data/next", runs_dir=Path(directory)))
+            pair.write_pending({"id": "first"})
+            with patch("rehearse_publication.os.replace", side_effect=OSError("replace failed")):
+                with self.assertRaisesRegex(OSError, "replace failed"):
+                    pair.write_pending({"id": "second"})
+            self.assertEqual(list(Path(directory).iterdir()), [pair.pending])
+            self.assertEqual(json.loads(pair.pending.read_bytes()), {"id": "first"})
+
+    def test_replay_reads_the_hashed_trace_even_if_input_changes(self):
+        with TemporaryDirectory() as directory:
+            trial = Path(directory)
+            source = trial / "source.json"
+            trace = b'[{"query":"first"}]'
+            source.write_bytes(trace)
+            args = Mock(trace=source, athena_url="http://localhost", requests_per_minute=60)
+            pair = Mock()
+            pair.mapping.return_value = "original"
+
+            def start(cmd, **kwargs):
+                source.write_bytes(b"[]")
+                captured = Path(cmd[3])
+                self.assertEqual(captured.parent, trial)
+                self.assertEqual(captured.stat().st_mode & 0o077, 0)
+                self.assertEqual(captured.read_bytes(), trace)
+                return Mock(returncode=0)
+
+            with patch("rehearse_publication.ServingChecks"), patch("rehearse_publication.subprocess.Popen",
+                    side_effect=start), patch("rehearse_publication.transition", side_effect=InterruptedError):
+                with self.assertRaises(InterruptedError):
+                    rehearse(args, pair, trial, lambda: False)
+            event = json.loads((trial / "events.jsonl").read_text().splitlines()[0])
+            self.assertEqual(event["trace_sha256"], hashlib.sha256(trace).hexdigest())
+
+    def test_stop_file_failure_reaps_child(self):
+        process, stop = Mock(), Mock()
+        stop.touch.side_effect = OSError("stop file unavailable")
+        with self.assertRaisesRegex(OSError, "stop file unavailable"):
+            stop_replay(process, stop)
+        self.assertEqual(process.method_calls, [call.kill(), call.wait()])
+
+    def test_nonfinite_window_start_rejected(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "replay.jsonl"
+            for value in (float("nan"), float("inf"), float("-inf")):
+                window = dict(label="refresh", samples=[{}], count=1, rate=1, start=value)
+                path.write_text(json.dumps(window) + "\n")
+                with self.assertRaisesRegex(ValueError, "finite"):
+                    interval(path, 0, 10, 60)
 
     def test_live_reader_waits_for_complete_window(self):
         with TemporaryDirectory() as directory:

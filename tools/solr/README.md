@@ -85,7 +85,7 @@ load rounds per version named, for example, `normal8-1.json`, `peak8-2.json` and
 Place the facet groups and unavailable vocabulary list described below in that directory.
 
 For a publication and rollback drill, prepare two **dedicated test cores** on one
-standalone Solr server. Point the loopback test Athena at the serving core name. Give
+standalone Solr server. Use a direct URL for that single server throughout recovery. Point the loopback test Athena at the serving core name. Give
 the candidate an additional unique synonym on a chosen SNOMED concept. Both indexes
 must otherwise match the check fixtures. The drill issues real CoreAdmin SWAP requests,
 checks both mappings, restores the original and validates it again under load.
@@ -103,7 +103,9 @@ Supply the following files in a local fixture directory.
 Set `ATHENA_BASIC_EMAIL`, `ATHENA_BASIC_PASSWORD`, `ATHENA_LICENSED_EMAIL` and
 `ATHENA_LICENSED_PASSWORD` for dedicated test accounts. The trace accepts an optional
 `_identity` per query (`anonymous`, `basic` or `licensed`), defaulting to anonymous.
-Choose a rate and p95/p99 limits for the workload under test.
+Choose a rate and p95/p99 limits for the workload under test. Before starting, provide
+an existing, durable runs directory for the journal and private trace copies. On macOS,
+use Python 3.10 or later for a monotonic clock shared by the controller and replay process.
 
 ```sh
 python3 tools/solr/benchmark/rehearse_publication.py rehearse \
@@ -117,7 +119,15 @@ python3 tools/solr/benchmark/rehearse_publication.py rehearse \
 
 The instance directories must match the absolute paths reported by CoreAdmin STATUS.
 A passing run requires at least one minute of scheduled arrivals in each phase,
-zero failed requests and both latency percentiles within limits. Retain the runs
+zero failed requests and both latency percentiles within limits. Candidate and rollback
+measurements start after CoreAdmin confirms each mapping. The report assesses arrivals
+during each swap separately against the same limits, even for short transitions. Retain the runs
 directory for recovery. After an interruption, use the `restore` action with the same
 Solr URL, core names, instance paths and runs directory to reconcile the pending
 request and verify the original mapping.
+
+If CoreAdmin has lost the request ID, restore records the current JVM start time and
+stops before inspecting or changing the mapping. Retry if the original request settles.
+If it remains untracked, restart the dedicated standalone server after that observation
+and rerun restore against the same endpoint. Restore checks the JVM start time through
+the system information API before reconciling the physical core directories.

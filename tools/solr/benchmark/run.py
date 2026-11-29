@@ -58,7 +58,7 @@ def timed_request(client, params, due):
         raw = client.get(params)
         end = time.monotonic()
         parsed = json.loads(raw)
-        if "content" not in parsed or "facets" not in parsed:
+        if not isinstance(parsed.get("content"), list) or not isinstance(parsed.get("facets"), dict):
             raise ValueError("Incomplete search response")
         return dict(ok=True, latency_ms=(end-due)*1000, service_ms=(end-start)*1000)
     except Exception as error:
@@ -106,7 +106,8 @@ def main():
             parser.error("Load requires a trace, positive rate and count")
         arrivals = None
         if args.peak_profile:
-            bins = json.loads(args.peak_profile.read_text())["per_second"]
+            profile = args.peak_profile.read_bytes()
+            bins = json.loads(profile)["per_second"]
             if len(bins) != 60 or any(not isinstance(n, int) or n < 0 for n in bins) or not sum(bins):
                 parser.error("Peak profile must contain 60 nonnegative counts with positive sum")
             arrivals = [second + i/n for second, n in enumerate(bins) for i in range(n)]
@@ -118,7 +119,7 @@ def main():
         result = replay(client, queries, args.rate, args.count, args.offset, arrivals)
         result["trace_sha256"] = hashlib.sha256(trace).hexdigest()
         if args.peak_profile:
-            result["profile_sha256"] = hashlib.sha256(args.peak_profile.read_bytes()).hexdigest()
+            result["profile_sha256"] = hashlib.sha256(profile).hexdigest()
     args.output.write_text(json.dumps(result) + "\n")
     print("captured", len(result) if args.mode == "quality" else {k:v for k,v in result.items() if k != "samples"})
 
