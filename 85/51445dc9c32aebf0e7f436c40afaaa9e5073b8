@@ -1,0 +1,33 @@
+tools/solr/benchmark/ovh/publication-control-measurements.json
+  s_e2c5305a931bdd::t_4310bf5c193e1e 1-923
+tools/solr/benchmark/ovh/postgres-window.md
+  s_e2c5305a931bdd::t_4310bf5c193e1e 25-26
+tools/solr/benchmark/ovh/publication-control.md
+  s_e2c5305a931bdd::t_4310bf5c193e1e 3-38
+  s_6352b5ab475ac8::t_a3532414956bdf 1-2,39-48,50-53
+  s_e2c5305a931bdd::t_57df0d5d63bcfc 49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8551445dc9c32aebf0e7f436c40afaaa9e5073b8",
+  "prompts": {},
+  "sessions": {
+    "s_6352b5ab475ac8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    },
+    "s_e2c5305a931bdd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
