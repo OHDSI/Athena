@@ -1,0 +1,21 @@
+.github/workflows/pr-validation.yml
+  s_6352b5ab475ac8::t_5108f83cbb50a0 5
+pom.xml
+  s_6352b5ab475ac8::t_5108f83cbb50a0 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0e807fee7e026affe5736f187fa567d0433b4a4a",
+  "prompts": {},
+  "sessions": {
+    "s_6352b5ab475ac8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
