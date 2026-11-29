@@ -1,0 +1,40 @@
+tools/solr/benchmark/rehearse_publication.py
+  s_6352b5ab475ac8::t_b031a38ea061cd 71,85,109,124-125,260-261
+  s_e2c5305a931bdd::t_4ade1edaee4954 1-10,12-16,18-36,39-45,47-63,91,93-94,105-108,110-123,126-172,174-175,178-180,182-189,191,193-204,209-214,216-217,219-237,239,244-245,252-253,255,257-259,262-291,302-307
+  s_6352b5ab475ac8::t_fbdce3573cbf72 11,17,37-38,46,66,68,72-83,86-90,92,95-100,102-104,173,176-177,181,190,192,205-208,215,218,238,240-243,246-251,254,256,292-301
+  s_e2c5305a931bdd::t_1d2f9ba9163bf3 64-65,67,69-70,84,101
+tools/solr/README.md
+  s_6352b5ab475ac8::t_f43b199ce8e767 50-51
+tools/solr/benchmark/test_rehearse_publication.py
+  s_e2c5305a931bdd::t_80919fa5883f9a 76-105
+  s_e2c5305a931bdd::t_5cda52ec7d08e6 1-75,106-120
+tools/solr/benchmark/assess_peak.py
+  s_e2c5305a931bdd::t_4ade1edaee4954 23,28-29
+tools/solr/benchmark/ovh/standalone-publication.md
+  s_6352b5ab475ac8::t_f43b199ce8e767 5-18
+  s_e2c5305a931bdd::t_68ae0d7537dbb1 1-4,19-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dc89e7b27e60eae1fb38ce854f93246364dc23fb",
+  "prompts": {},
+  "sessions": {
+    "s_6352b5ab475ac8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    },
+    "s_e2c5305a931bdd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
