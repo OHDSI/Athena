@@ -20,7 +20,7 @@
 
 package com.odysseusinc.athena.api.v1.controller.converter;
 
-import org.apache.solr.client.solrj.SolrQuery;
+import org.apache.solr.client.solrj.request.SolrQuery;
 import org.json.JSONObject;
 import org.junit.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -36,7 +36,7 @@ import static org.junit.Assert.assertTrue;
  * it worked — but it meant deliberately breaking valid JSON, and a label or field name
  * containing a quote would have produced a malformed request rather than an escaped one.
  * <p>
- * The end-to-end proof that Solr accepts strict JSON is the embedded-Solr suite, which builds
+ * The end-to-end proof that Solr accepts strict JSON is the Solr container suite, which builds
  * its queries through {@code createQuery} and would fail on a rejected facet parameter. This
  * covers the property directly so the {@code replace} cannot quietly return.
  * <p>

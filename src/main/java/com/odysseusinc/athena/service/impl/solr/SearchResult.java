@@ -23,7 +23,7 @@
 package com.odysseusinc.athena.service.impl.solr;
 
 import java.util.List;
-import org.apache.solr.client.solrj.SolrQuery;
+import org.apache.solr.client.solrj.request.SolrQuery;
 import org.apache.solr.client.solrj.response.QueryResponse;
 
 /**

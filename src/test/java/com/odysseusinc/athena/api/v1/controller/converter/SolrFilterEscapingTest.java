@@ -20,7 +20,7 @@
 
 package com.odysseusinc.athena.api.v1.controller.converter;
 
-import org.apache.solr.client.solrj.SolrQuery;
+import org.apache.solr.client.solrj.request.SolrQuery;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.test.util.ReflectionTestUtils;
