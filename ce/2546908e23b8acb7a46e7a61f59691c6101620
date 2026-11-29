@@ -1,0 +1,32 @@
+tools/solr/benchmark/ovh/publication-control.md
+  s_6352b5ab475ac8::t_96d24519014a07 33-34
+tools/solr/benchmark/ovh/fresh-import.md
+  s_6352b5ab475ac8::t_18398bc7924f4b 1-2,32-44
+  s_6352b5ab475ac8::t_96d24519014a07 3-31
+tools/solr/benchmark/ovh/fresh-import-measurements.json
+  s_e2c5305a931bdd::t_965aea6882ef63 1-782
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ce2546908e23b8acb7a46e7a61f59691c6101620",
+  "prompts": {},
+  "sessions": {
+    "s_6352b5ab475ac8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    },
+    "s_e2c5305a931bdd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
