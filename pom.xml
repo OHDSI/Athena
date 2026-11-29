@@ -6,7 +6,7 @@
 
     <groupId>com.odysseusinc.athena</groupId>
     <artifactId>athena</artifactId>
-    <version>1.18.0</version>
+    <version>1.18.1</version>
     <packaging>jar</packaging>
 
     <parent>
@@ -106,6 +106,12 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- Testcontainers 1.21.4 requests Commons Compress 1.24.0. -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-compress</artifactId>
+                <version>1.28.0</version>
+            </dependency>
             <dependency>
                 <groupId>org.antlr</groupId>
                 <artifactId>antlr4-runtime</artifactId>
