@@ -1,0 +1,36 @@
+pom.xml
+  s_6352b5ab475ac8::t_1bb71977e1430c 9
+src/main/java/com/odysseusinc/athena/api/v1/controller/dto/ConceptSearchResultDTO.java
+  s_6352b5ab475ac8::t_1bb71977e1430c 33,54-60
+  s_6352b5ab475ac8::t_42b2329707bc24 61
+src/main/java/com/odysseusinc/athena/service/checker/Checker.java
+  s_6352b5ab475ac8::t_1bb71977e1430c 32,34,36
+src/main/java/com/odysseusinc/athena/api/v1/controller/ConceptSearchController.java
+  s_6352b5ab475ac8::t_1bb71977e1430c 86-88,108
+src/test/java/com/odysseusinc/athena/api/v1/controller/ConceptSearchControllerValidationTest.java
+  s_6352b5ab475ac8::t_1bb71977e1430c 19,21-22,25,27-32,34-35,65-97
+src/main/java/com/odysseusinc/athena/service/checker/LimitChecker.java
+  s_6352b5ab475ac8::t_1bb71977e1430c 46-51,53
+src/main/java/com/odysseusinc/athena/service/checker/MinQueryLength.java
+  s_6352b5ab475ac8::t_1bb71977e1430c 40,44
+src/main/java/com/odysseusinc/athena/service/checker/MaxLimit.java
+  s_6352b5ab475ac8::t_1bb71977e1430c 30,53-54,58,60-65
+ui
+  s_6352b5ab475ac8::t_ae1f553b3ca50b 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c688ec544c0398bacd86a81cd4677f1829dd1d89",
+  "prompts": {},
+  "sessions": {
+    "s_6352b5ab475ac8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21f0f-1190-7863-9ce8-5d16a0925c50",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
