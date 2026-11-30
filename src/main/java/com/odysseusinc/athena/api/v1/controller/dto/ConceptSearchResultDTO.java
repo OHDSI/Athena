@@ -30,6 +30,7 @@ public class ConceptSearchResultDTO extends FacetedSearchResultDTO<ConceptDTO> {
 
     private String query;
     private String debug;
+    private String csvDownloadRestriction;
 
     public ConceptSearchResultDTO(List<ConceptDTO> content,
                                   Map<String, Map<String, Long>> facets,
@@ -48,6 +49,14 @@ public class ConceptSearchResultDTO extends FacetedSearchResultDTO<ConceptDTO> {
     public void setQuery(String query) {
 
         this.query = query;
+    }
+
+    public String getCsvDownloadRestriction() {
+        return csvDownloadRestriction;
+    }
+
+    public void setCsvDownloadRestriction(String csvDownloadRestriction) {
+        this.csvDownloadRestriction = csvDownloadRestriction;
     }
 
     public String getDebug() {

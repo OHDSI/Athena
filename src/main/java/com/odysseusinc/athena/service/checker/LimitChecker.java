@@ -43,8 +43,14 @@ public class LimitChecker {
 
     public CheckResult check(ConceptSearchDTO searchDTO) throws IOException, SolrServerException {
 
+        return check(searchDTO, null);
+    }
+
+    /** A search response already has the count needed to evaluate the export limit. */
+    public CheckResult check(ConceptSearchDTO searchDTO, Long resultCount) throws IOException, SolrServerException {
+
         for (Checker checker : checkers) {
-            CheckResult result = checker.getCheckResult(searchDTO);
+            CheckResult result = checker.getCheckResult(searchDTO, resultCount);
             if (result.isNotSuccess()) {
                 return result;
             }

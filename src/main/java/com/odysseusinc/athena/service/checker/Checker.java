@@ -29,11 +29,11 @@ import org.apache.solr.client.solrj.SolrServerException;
 public abstract class Checker {
     abstract String getDescription();
 
-    abstract boolean check(ConceptSearchDTO searchDTO) throws IOException, SolrServerException;
+    abstract boolean check(ConceptSearchDTO searchDTO, Long resultCount) throws IOException, SolrServerException;
 
-    public CheckResult getCheckResult(ConceptSearchDTO searchDTO) throws IOException, SolrServerException {
+    public CheckResult getCheckResult(ConceptSearchDTO searchDTO, Long resultCount) throws IOException, SolrServerException {
 
-        boolean result = check(searchDTO);
+        boolean result = check(searchDTO, resultCount);
         if (!result) {
             return new CheckResult(false, getDescription());
         }

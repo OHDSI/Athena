@@ -37,11 +37,11 @@ public class MinQueryLength extends Checker {
     @Override
     public String getDescription() {
 
-        return String.format("It's necessary at least %1$d symbols for full-text search.", minCharacters);
+        return String.format("Enter at least %d characters in the search box to download results.", minCharacters);
     }
 
     @Override
-    public boolean check(ConceptSearchDTO searchDTO) {
+    public boolean check(ConceptSearchDTO searchDTO, Long resultCount) {
 
         String query = searchDTO.getQuery();
         return isNotEmpty(query) && searchDTO.getQuery().length() >= minCharacters;
