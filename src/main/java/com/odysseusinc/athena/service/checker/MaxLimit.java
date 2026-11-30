@@ -27,6 +27,7 @@ import com.odysseusinc.athena.api.v1.controller.converter.ConceptSearchResultToD
 import com.odysseusinc.athena.api.v1.controller.dto.ConceptSearchDTO;
 import com.odysseusinc.athena.service.SolrService;
 import java.io.IOException;
+import java.util.Locale;
 import org.apache.solr.client.solrj.request.SolrQuery;
 import org.apache.solr.client.solrj.SolrServerException;
 import org.apache.solr.client.solrj.response.QueryResponse;
@@ -49,15 +50,19 @@ public class MaxLimit extends Checker {
     @Override
     public String getDescription() {
 
-        return "Exceeded the limit of response data.";
+        return String.format(Locale.ROOT,
+                "CSV exports require fewer than %,d results. Add a filter or narrow your search.", maxLimit);
     }
 
     @Override
-    public boolean check(ConceptSearchDTO searchDTO) throws IOException, SolrServerException {
+    public boolean check(ConceptSearchDTO searchDTO, Long resultCount) throws IOException, SolrServerException {
 
-        SolrQuery solrQuery = converterToSolrQuery.createQuery(searchDTO);
-        QueryResponse solrResponse = solrService.search(solrQuery);
-        return solrResponse.getResults().getNumFound() < maxLimit;
+        if (resultCount == null) {
+            SolrQuery solrQuery = converterToSolrQuery.createQuery(searchDTO);
+            QueryResponse solrResponse = solrService.search(solrQuery);
+            resultCount = solrResponse.getResults().getNumFound();
+        }
+        return resultCount < maxLimit;
     }
 
 }
