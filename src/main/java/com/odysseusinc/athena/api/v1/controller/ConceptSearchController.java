@@ -50,8 +50,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-import static jakarta.servlet.http.HttpServletResponse.SC_BAD_REQUEST;
-
 @Tag(name = "ConceptSearchController")
 @RestController
 @RequestMapping("/api/v1/concepts")
@@ -85,7 +83,9 @@ public class ConceptSearchController {
             JSONObject obj = new JSONObject(searchDTO);
             log.trace("{}", obj);
         }
-        return ResponseEntity.ok(searchService.search(searchDTO, debug));
+        ConceptSearchResultDTO result = searchService.search(searchDTO, debug);
+        result.setCsvDownloadRestriction(checker.check(searchDTO, result.getTotalElements()).getDescription());
+        return ResponseEntity.ok(result);
     }
 
     @Operation(summary = "Show search ")
@@ -105,8 +105,7 @@ public class ConceptSearchController {
         validatePagination(searchDTO);
         CheckResult checkResult = checker.check(searchDTO);
         if (!checkResult.isSuccess()) {
-            response.sendError(SC_BAD_REQUEST, checkResult.getDescription());
-            return;
+            throw new ValidationException(checkResult.getDescription());
         }
         response.setContentType("text/csv");
         String headerValue = String.format("attachment; filename=\"%s\"", conceptService.getSearchedConceptsFileName());
