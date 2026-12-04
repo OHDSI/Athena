@@ -31,6 +31,7 @@ import static com.odysseusinc.athena.util.JsonResult.ErrorCode.VALIDATION_ERROR;
 
 import com.odysseusinc.athena.api.v1.controller.dto.LicenseExceptionDTO;
 import com.odysseusinc.athena.exceptions.AlreadyExistException;
+import com.odysseusinc.athena.exceptions.BundleQueueFullException;
 import com.odysseusinc.athena.exceptions.FieldException;
 import com.odysseusinc.athena.exceptions.IORuntimeException;
 import com.odysseusinc.athena.exceptions.LicenseException;
@@ -158,6 +159,13 @@ public class ExceptionHandlingController {
         JsonResult result = new JsonResult<>(PERMISSION_DENIED);
         result.setErrorMessage("Access is denied");
         return new ResponseEntity<>(result, HttpStatus.FORBIDDEN);
+    }
+
+    @ExceptionHandler(BundleQueueFullException.class)
+    public ResponseEntity<JsonResult> exceptionHandler(BundleQueueFullException ex) {
+        JsonResult result = new JsonResult<>(VALIDATION_ERROR);
+        result.setErrorMessage(ex.getMessage());
+        return new ResponseEntity<>(result, HttpStatus.TOO_MANY_REQUESTS);
     }
 
     /** Request data rejected by the domain validator is a client error, not a server fault. */

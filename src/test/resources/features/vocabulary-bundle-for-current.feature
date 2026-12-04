@@ -37,3 +37,7 @@ Feature: Generate vocabulary download bundle for current version
       | CONCEPT_METADATA              | 0    |
       | CONCEPT_RELATIONSHIP_METADATA | 0    |
       | PACK_CONTENT                  | 0    |
+
+  Scenario: Competing owners share a single bundle worker
+    When one owner fills their bundle queue and another owner requests a bundle
+    Then the second owner receives a populated ZIP before the first owner's backlog completes

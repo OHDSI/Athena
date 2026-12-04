@@ -1,5 +1,6 @@
 package com.odysseusinc.athena.service.job;
 
+import com.odysseusinc.athena.exceptions.BundleQueueFullException;
 import com.odysseusinc.athena.model.athena.DownloadBundle;
 import com.odysseusinc.athena.repositories.athena.DownloadBundleRepository;
 import com.odysseusinc.athena.util.DownloadBundleStatus;
@@ -8,7 +9,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
@@ -27,21 +27,19 @@ class BundleGenerationQueueServiceTest {
     @Mock
     private DownloadBundleRepository repository;
 
-    @Mock
-    private JdbcTemplate jdbcTemplate;
-
     private BundleGenerationQueueService queue;
 
     @BeforeEach
     void setUp() {
 
-        queue = new BundleGenerationQueueService(repository, jdbcTemplate);
+        queue = new BundleGenerationQueueService(repository);
+        ReflectionTestUtils.setField(queue, "maxOutstandingPerUser", 3);
         ReflectionTestUtils.setField(queue, "maxAttempts", 3);
         ReflectionTestUtils.setField(queue, "staleAfter", Duration.ofHours(6));
     }
 
     @Test
-    void claimsOldestPendingBundleAndRecordsOwnership() {
+    void claimsSelectedBundleAndRecordsOwnership() {
 
         DownloadBundle bundle = bundle(42L, DownloadBundleStatus.PENDING);
         when(repository.findNextPendingForUpdate()).thenReturn(Optional.of(bundle));
@@ -53,6 +51,7 @@ class BundleGenerationQueueServiceTest {
         assertEquals("worker-a", bundle.getGenerationWorker());
         assertEquals(1, bundle.getGenerationAttempts());
         verify(repository).save(bundle);
+        verify(repository).recordClaim(7L);
     }
 
     @Test
@@ -66,29 +65,22 @@ class BundleGenerationQueueServiceTest {
     }
 
     @Test
-    void claimsTheRequestedPendingBundle() {
-
-        DownloadBundle bundle = bundle(42L, DownloadBundleStatus.PENDING);
-        when(repository.findPendingByIdForUpdate(42L)).thenReturn(Optional.of(bundle));
-
-        Optional<BundleGenerationQueueService.Claim> claimed = queue.claim(42L, "worker-a");
-
-        assertEquals(Optional.of(new BundleGenerationQueueService.Claim(42L, "worker-a")), claimed);
-        verify(repository, never()).findNextPendingForUpdate();
+    void fullOwnerCannotReserveAnotherSlot() {
+        when(repository.countOutstanding(7L)).thenReturn(3L);
+        assertThrows(BundleQueueFullException.class, () -> queue.reserveSlot(7L));
     }
 
     @Test
-    void enqueueClearsPreviousFailureState() {
+    void restoringAnArchivedBundleUsesTheSameCapacityLimit() {
+        when(repository.restoreArchived(42L, 7L)).thenReturn(1);
+        when(repository.countOutstanding(7L)).thenReturn(4L);
+        assertThrows(BundleQueueFullException.class, () -> queue.restoreArchived(42L, 7L));
+    }
 
-        DownloadBundle bundle = bundle(42L, DownloadBundleStatus.FAILED);
-        bundle.setGenerationFailure("old failure");
-        when(repository.findById(42L)).thenReturn(Optional.of(bundle));
-
-        queue.enqueue(42L);
-
-        assertEquals(DownloadBundleStatus.PENDING, bundle.getStatus());
-        assertEquals(null, bundle.getGenerationFailure());
-        verify(repository).save(bundle);
+    @Test
+    void duplicateRestoreDoesNotConsumeAnotherSlot() {
+        queue.restoreArchived(42L, 7L);
+        verify(repository, never()).countOutstanding(7L);
     }
 
     @Test
@@ -102,6 +94,7 @@ class BundleGenerationQueueServiceTest {
 
         DownloadBundle bundle = new DownloadBundle();
         bundle.setId(id);
+        bundle.setUserId(7L);
         bundle.setStatus(status);
         return bundle;
     }
