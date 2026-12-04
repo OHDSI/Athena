@@ -69,6 +69,7 @@ temporary secret. QA and production also support the following environment setti
 | Variable | Purpose |
 |---|---|
 | `SALT` | Signing secret for issued tokens. At least 32 bytes; startup fails otherwise. |
+| `ATHENA_S2S_MAX_BODY_BYTES` | Maximum signed POST or PUT body size on `/api/s2s/**`, in bytes. Defaults to 1 MiB (1048576). Oversized bodies receive HTTP 413, including chunked requests. |
 | `ATHENA_TOKEN_SECRET` | Shared secret for the API token header. |
 | `ATHENA_URL` | Public base URL for links in account emails. |
 | `ATHENA_V5_HISTORY_DB_PASSWORD` | Password for the `-v5-history` datasource. |
