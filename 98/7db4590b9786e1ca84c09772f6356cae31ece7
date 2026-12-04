@@ -1,0 +1,39 @@
+properties/dev/application.properties
+  s_b6d9fec0e66f77::t_15b0b7c6f4d91a 28
+properties/test/application.properties
+  s_b6d9fec0e66f77::t_15b0b7c6f4d91a 7
+properties/qa/application.properties
+  s_b6d9fec0e66f77::t_15b0b7c6f4d91a 19
+src/main/java/com/odysseusinc/athena/security/hmac/HmacVerifyingFilter.java
+  s_b6d9fec0e66f77::t_15b0b7c6f4d91a 20-22,24,45-82,84-85,87-93,96-108,110-112,118,140
+src/test/java/com/odysseusinc/athena/security/hmac/ApiClientsDebugSignatureTest.java
+  s_b6d9fec0e66f77::t_15b0b7c6f4d91a 102
+src/test/java/com/odysseusinc/athena/security/hmac/SignedBodyLimitTest.java
+  s_b6d9fec0e66f77::t_15b0b7c6f4d91a 1-116
+properties/prod/application.properties
+  s_b6d9fec0e66f77::t_15b0b7c6f4d91a 19
+README.md
+  s_b6d9fec0e66f77::t_15b0b7c6f4d91a 72
+src/main/java/com/odysseusinc/athena/config/WebSecurityConfig.java
+  s_b6d9fec0e66f77::t_15b0b7c6f4d91a 30,33-34,133-146,225
+src/test/java/com/odysseusinc/athena/security/hmac/ApiClientsTest.java
+  s_b6d9fec0e66f77::t_15b0b7c6f4d91a 242,249
+src/main/java/com/odysseusinc/athena/security/hmac/ApiClients.java
+  s_b6d9fec0e66f77::t_15b0b7c6f4d91a 64-73,130,150,152,157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "987db4590b9786e1ca84c09772f6356cae31ece7",
+  "prompts": {},
+  "sessions": {
+    "s_b6d9fec0e66f77": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
