@@ -7,6 +7,7 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.remove;
 
 import com.odysseusinc.athena.api.v1.controller.dto.ConceptSearchDTO;
+import com.odysseusinc.athena.exceptions.ValidationException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -34,7 +35,13 @@ public class ConceptSearchPhraseToSolrQueryService {
     public static final String FIND_ALL_QUERY = "*:*";
     public static final String ASTERISK = "*";
 
-    private ConceptSearchQueryPartCreator conceptSearchQueryPartCreator;
+    // Longer descriptions use the combined analyzed field without per-word fuzzy expansion.
+    private static final int MAX_RANKED_WORDS = 8;
+    private static final Pattern ID_LIST_CHARS = Pattern.compile("[0-9,;\\s]+");
+    private static final Pattern ID_SEPARATOR = Pattern.compile("[,;\\s]+");
+    private static final Pattern WORDS = Pattern.compile("\\S+");
+
+    private final ConceptSearchQueryPartCreator conceptSearchQueryPartCreator;
 
     public ConceptSearchPhraseToSolrQueryService(ConceptSearchQueryPartCreator conceptSearchQueryPartCreator) {
 
@@ -46,7 +53,41 @@ public class ConceptSearchPhraseToSolrQueryService {
         if (isBlank(source.getQuery())) {
             return FIND_ALL_QUERY;
         }
+        String text = source.getQuery().strip();
+        if (ID_LIST_CHARS.matcher(text).matches()) {
+            String[] ids = ID_SEPARATOR.split(text);
+            if (ids.length > 1 && !ids[0].isEmpty()) {
+                try {
+                    return Arrays.stream(ids).map(Long::valueOf).distinct().map(String::valueOf)
+                            .collect(Collectors.joining(",", "{!terms f=concept_id}", ""));
+                } catch (NumberFormatException e) {
+                    throw new ValidationException("A concept ID is outside the supported numeric range.");
+                }
+            }
+        }
+        if (isPlainDescription(text) && WORDS.matcher(text).results().limit(MAX_RANKED_WORDS + 1).count() > MAX_RANKED_WORDS) {
+            String requiredTerms = WORDS.matcher(text).results().map(match -> match.group()).distinct()
+                    .map(ConceptSearchPhraseToSolrQueryService::literal)
+                    .collect(Collectors.joining(" AND "));
+            return "{!lucene}concept_name_ci:" + literal(text) + "^4 OR query_wo_symbols:(" + requiredTerms + ")";
+        }
         return createSolrQueryString(source, queryBoosts);
+    }
+
+    private static boolean isPlainDescription(String text) {
+        return !text.contains("\"") && !text.contains("*");
+    }
+
+    private static String literal(String text) {
+        return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    static String fallbackQuery(String text, String attemptedQuery) {
+        if (isBlank(text) || !isPlainDescription(text) || attemptedQuery.startsWith("{!terms")) {
+            return null;
+        }
+        // A literal phrase on one field keeps word order and avoids fuzzy term expansion.
+        return "{!lucene}query_wo_symbols:" + literal(text.strip());
     }
 
     private String createSolrQueryString(ConceptSearchDTO source, QueryBoosts queryBoosts) {
