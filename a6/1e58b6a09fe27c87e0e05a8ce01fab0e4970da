@@ -1,0 +1,46 @@
+properties/dev/application.properties
+  s_c3aac454aa055e::t_c86a3724ec26e5 81
+src/main/java/com/odysseusinc/athena/api/v1/controller/ExceptionHandlingController.java
+  s_c3aac454aa055e::t_c86a3724ec26e5 34,164-168
+  s_c3aac454aa055e::t_29a1b04a18799c 169-170
+src/test/java/com/odysseusinc/athena/service/impl/BundleOwnershipTest.java
+  s_c3aac454aa055e::t_c86a3724ec26e5 227,265
+src/test/resources/features/vocabulary-bundle-for-current.feature
+  s_c3aac454aa055e::t_c86a3724ec26e5 39-43
+src/main/resources/db/migration/athena/V20261204120000__bundle_queue_fairness.sql
+  s_c3aac454aa055e::t_c86a3724ec26e5 1-11
+src/main/java/com/odysseusinc/athena/exceptions/BundleQueueFullException.java
+  s_c3aac454aa055e::t_c86a3724ec26e5 1-7
+properties/prod/application.properties
+  s_c3aac454aa055e::t_c86a3724ec26e5 72
+src/test/java/com/odysseusinc/athena/glue/VocabularyBundleSteps.java
+  s_c3aac454aa055e::t_c86a3724ec26e5 3-4,8,30,55-57,62-65,80-91,151-205,213,220,229,239,251,346,348,350-355
+src/main/java/com/odysseusinc/athena/service/impl/DownloadBundleServiceImpl.java
+  s_c3aac454aa055e::t_c86a3724ec26e5 123,132-134,220-226
+src/main/java/com/odysseusinc/athena/service/impl/VocabularyServiceImpl.java
+  s_c3aac454aa055e::t_c86a3724ec26e5 181,247
+src/main/java/com/odysseusinc/athena/service/job/BundleGenerationQueueService.java
+  s_c3aac454aa055e::t_c86a3724ec26e5 3,40-41,43,47-52,57-62,67,73,110,124
+properties/qa/application.properties
+  s_c3aac454aa055e::t_c86a3724ec26e5 72
+src/test/java/com/odysseusinc/athena/service/job/BundleGenerationQueueServiceTest.java
+  s_c3aac454aa055e::t_c86a3724ec26e5 3,35-36,42,54,68-70,74-78,80-83,97
+src/main/java/com/odysseusinc/athena/repositories/athena/DownloadBundleRepository.java
+  s_c3aac454aa055e::t_c86a3724ec26e5 49-50,52,64-69,73-80,82-99,101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a61e58b6a09fe27c87e0e05a8ce01fab0e4970da",
+  "prompts": {},
+  "sessions": {
+    "s_c3aac454aa055e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
