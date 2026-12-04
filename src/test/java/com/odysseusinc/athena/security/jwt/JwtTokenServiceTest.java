@@ -35,6 +35,9 @@ import com.odysseusinc.athena.model.security.AthenaUser;
 import com.odysseusinc.athena.service.security.RevokedTokenStore;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.PropertiesLoaderUtils;
+import org.springframework.mock.env.MockEnvironment;
 
 import java.time.Instant;
 import java.util.Date;
@@ -67,6 +70,18 @@ public class JwtTokenServiceTest {
 
         revoked = new InMemoryRevokedTokenStore();
         service = new JwtTokenService(SECRET, 3600, revoked);
+    }
+
+    @Test
+    public void packagedSigningKeyRequiresSaltFromTheEnvironment() throws java.io.IOException {
+        String setting = PropertiesLoaderUtils.loadProperties(new ClassPathResource("application.properties"))
+                .getProperty("salt");
+        MockEnvironment env = new MockEnvironment();
+        assertTrue("The packaged configuration must not supply a signing key",
+                env.resolveRequiredPlaceholders(setting).isEmpty());
+        env.setProperty("SALT", SECRET);
+        assertTrue("The configured SALT must be used for signing",
+                SECRET.equals(env.resolveRequiredPlaceholders(setting)));
     }
 
     @Test
