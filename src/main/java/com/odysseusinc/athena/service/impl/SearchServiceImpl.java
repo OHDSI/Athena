@@ -26,6 +26,9 @@ import static java.util.stream.Collectors.toList;
 import static org.apache.solr.common.params.CursorMarkParams.CURSOR_MARK_PARAM;
 import static org.apache.solr.common.params.CursorMarkParams.CURSOR_MARK_START;
 
+import com.odysseusinc.athena.exceptions.ValidationException;
+import com.odysseusinc.athena.service.checker.CheckResult;
+import com.odysseusinc.athena.service.checker.LimitChecker;
 import com.odysseusinc.athena.api.v1.controller.converter.ConceptSearchDTOToSolrQuery;
 import com.odysseusinc.athena.api.v1.controller.converter.ConceptSearchResultToDTO;
 import com.odysseusinc.athena.api.v1.controller.converter.SolrDocumentToConceptDTO;
@@ -63,6 +66,7 @@ public class SearchServiceImpl implements SearchService {
     private static final String ROLE_ADMIN = "ROLE_ADMIN";
     private static final Logger LOGGER = LoggerFactory.getLogger(SearchService.class);
 
+    private final LimitChecker limitChecker;
     private final Character separator;
     private final ConceptSearchDTOToSolrQuery converterToSolrQuery;
     private final ConceptSearchResultToDTO converter;
@@ -70,7 +74,7 @@ public class SearchServiceImpl implements SearchService {
     private final SolrService solrService;
     private final VocabularyConversionService conversionService;
 
-    public SearchServiceImpl(SolrService solrService, ConceptSearchDTOToSolrQuery converterToSolrQuery, ConceptSearchResultToDTO converter, VocabularyConversionService conversionService, FileHelper fileHelper, @Value("${csv.separator:;}") Character separator) {
+    public SearchServiceImpl(SolrService solrService, ConceptSearchDTOToSolrQuery converterToSolrQuery, ConceptSearchResultToDTO converter, VocabularyConversionService conversionService, FileHelper fileHelper, LimitChecker limitChecker, @Value("${csv.separator:;}") Character separator) {
 
         this.solrService = solrService;
         this.converterToSolrQuery = converterToSolrQuery;
@@ -78,6 +82,7 @@ public class SearchServiceImpl implements SearchService {
         this.conversionService = conversionService;
         this.fileHelper = fileHelper;
         this.separator = separator;
+        this.limitChecker = limitChecker;
     }
 
     @Override
@@ -88,7 +93,7 @@ public class SearchServiceImpl implements SearchService {
 
         if (debug && isAdmin()) {
             QueryDebugUtils.addDebugAndScore(solrQuery);
-            QueryResponse response = solrService.search(solrQuery);
+            QueryResponse response = solrService.search(solrQuery, searchDTO.getQuery());
             List<SolrDocument> solrDocumentList = response.getResults();
 
             LOGGER.debug("Search explanation: {}", response.getExplainMap());
@@ -100,7 +105,7 @@ public class SearchServiceImpl implements SearchService {
             );
         }
 
-        QueryResponse solrResponse = solrService.search(solrQuery);
+        QueryResponse solrResponse = solrService.search(solrQuery, searchDTO.getQuery());
         List<SolrDocument> solrDocumentList = solrResponse.getResults();
         return converter.convert(new SearchResult<>(solrQuery, solrResponse, solrDocumentList), v5Ids, null, null);
     }
@@ -130,6 +135,14 @@ public class SearchServiceImpl implements SearchService {
         File temp = new File(name);
         while (!done) {
 
+            solrQuery.set(CURSOR_MARK_PARAM, cursorMark);
+            QueryResponse solrResponse = solrService.search(solrQuery, searchDTO.getQuery());
+            if (first) {
+                CheckResult check = limitChecker.check(searchDTO, solrResponse.getResults().getNumFound());
+                if (check.isNotSuccess()) {
+                    throw new ValidationException(check.getDescription());
+                }
+            }
             // search-results export is opened in a spreadsheet, not consumed by the
             // OMOP tooling, so unlike the bundle files it can be made safe to open.
             try (AthenaCSVWriter csvWriter = new AthenaCSVWriter(name, separator, true)) {
@@ -138,8 +151,6 @@ public class SearchServiceImpl implements SearchService {
                             "Validity", "Concept"}, false);
                     first = false;
                 }
-                solrQuery.set(CURSOR_MARK_PARAM, cursorMark);
-                QueryResponse solrResponse = solrService.search(solrQuery);
                 List<SolrDocument> solrDocuments = solrResponse.getResults();
                 List<ConceptDTO> concepts = solrDocuments.stream()
                         .map(SolrDocumentToConceptDTO::convert)

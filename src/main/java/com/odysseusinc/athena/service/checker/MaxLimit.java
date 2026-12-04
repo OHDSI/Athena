@@ -59,7 +59,7 @@ public class MaxLimit extends Checker {
 
         if (resultCount == null) {
             SolrQuery solrQuery = converterToSolrQuery.createQuery(searchDTO);
-            QueryResponse solrResponse = solrService.search(solrQuery);
+            QueryResponse solrResponse = solrService.search(solrQuery, searchDTO.getQuery());
             resultCount = solrResponse.getResults().getNumFound();
         }
         return resultCount < maxLimit;

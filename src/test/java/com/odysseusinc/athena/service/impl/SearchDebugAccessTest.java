@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,16 +43,17 @@ class SearchDebugAccessTest {
         VocabularyConversionService conversionService = mock(VocabularyConversionService.class);
 
         search = new ConceptSearchDTO();
+        search.setQuery("heart");
         when(conversionService.getUnavailableVocabularies()).thenReturn(Collections.emptyList());
         when(toSolrQuery.createQuery(any(ConceptSearchDTO.class), anyList())).thenAnswer(i -> new SolrQuery("*:*"));
 
         QueryResponse response = mock(QueryResponse.class);
         when(response.getResults()).thenReturn(new SolrDocumentList());
         when(response.getExplainMap()).thenReturn(Collections.emptyMap());
-        when(solrService.search(any(SolrQuery.class))).thenReturn(response);
+        when(solrService.search(any(SolrQuery.class), eq("heart"))).thenReturn(response);
 
         searchService = new SearchServiceImpl(solrService, toSolrQuery, mock(ConceptSearchResultToDTO.class),
-                conversionService, null, ';');
+                conversionService, null, null, ';');
     }
 
     @AfterEach
@@ -96,7 +98,7 @@ class SearchDebugAccessTest {
     private SolrQuery sentQuery() throws Exception {
 
         ArgumentCaptor<SolrQuery> captor = ArgumentCaptor.forClass(SolrQuery.class);
-        verify(solrService).search(captor.capture());
+        verify(solrService).search(captor.capture(), eq("heart"));
         return captor.getValue();
     }
 }
