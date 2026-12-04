@@ -23,6 +23,17 @@
 package com.odysseusinc.athena.api.v1.controller;
 
 
+import com.odysseusinc.athena.exceptions.LicenseException;
+import com.odysseusinc.athena.exceptions.PermissionDeniedException;
+import com.odysseusinc.athena.model.security.AthenaUser;
+import com.odysseusinc.athena.model.athena.DownloadShare;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.util.UriComponentsBuilder;
+import java.util.Map;
+import java.util.UUID;
 import com.odysseusinc.athena.exceptions.NotExistException;
 import com.odysseusinc.athena.model.athena.DownloadBundle;
 import com.odysseusinc.athena.service.DownloadsHistoryService;
@@ -68,19 +79,78 @@ public class DownloadsController {
     @GetMapping(value = "/zip/{uuid}")
     public void getZippedBundle(
             @PathVariable("uuid") String uuid,
+            @RequestParam(required = false) UUID access,
+            @RequestHeader(value = "Accept", defaultValue = "") String accept,
             HttpServletResponse response) throws IOException {
 
+        response.setHeader("Cache-Control", "private, no-store");
+        response.setHeader("Referrer-Policy", "no-referrer");
+        if (access != null) {
+            DownloadBundle bundle = vocabularyService.getDownloadBundle(uuid);
+            if (!access.equals(bundle.getDownloadKey()) && bundle.getDownloadShares().stream()
+                    .noneMatch(share -> access.equals(share.getDownloadKey()))) {
+                throw new PermissionDeniedException();
+            }
+            // Email grants delegate the owner's current licences for this archive.
+            streamArchive(bundle, bundle.getUserId(), bundle.getUserId(), response);
+            return;
+        }
+
+        if (!userService.currentUserExists()) {
+            if (accept.contains("text/html")) {
+                String path = UriComponentsBuilder.fromPath("/vocabulary/download-history/open")
+                        .pathSegment(uuid).build().encode().toUriString();
+                response.setStatus(HttpServletResponse.SC_FOUND);
+                response.setHeader("Location", path);
+            } else {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            }
+            return;
+        }
         DownloadBundle bundle = vocabularyService.getDownloadBundle(uuid);
+        AthenaUser user = userService.getCurrentUser();
+        vocabularyService.checkBundleAndSharedUser(user, bundle);
+        streamArchive(bundle, bundle.getUserId(), user.getId(), response);
+    }
 
-        Long currentUserId = userService.getCurrentUserId();
-        final Long userId = currentUserId != null ? currentUserId : bundle.getUserId();
+    /** The browser signs in with a header, then navigates directly to the streamed ZIP. */
+    @GetMapping("/zip-access/{uuid}")
+    public ResponseEntity<Map<String, UUID>> resolveLegacyLink(@PathVariable String uuid) {
+        DownloadBundle bundle = vocabularyService.getDownloadBundle(uuid);
+        AthenaUser user = userService.getCurrentUser();
+        UUID key = bundle.getUserId().equals(user.getId()) ? bundle.getDownloadKey()
+                : bundle.getDownloadShares().stream()
+                    .filter(share -> share.getUserEmail().equals(user.getEmail()))
+                    .map(DownloadShare::getDownloadKey)
+                    .findFirst().orElseThrow(PermissionDeniedException::new);
+        requireLicences(bundle, bundle.getUserId());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("access", key));
+    }
 
-        vocabularyService.checkBundleVocabularies(bundle.getId(), userId);
+    void downloadForApiClient(String uuid, HttpServletResponse response) throws IOException {
+        DownloadBundle bundle = vocabularyService.getDownloadBundle(uuid);
+        AthenaUser user = userService.getCurrentUser();
+        vocabularyService.checkBundleAndSharedUser(user, bundle);
+        streamArchive(bundle, user.getId(), user.getId(), response);
+    }
+
+    private void requireLicences(DownloadBundle bundle, long licenceHolderId) {
+        try {
+            vocabularyService.checkBundleVocabularies(bundle.getId(), licenceHolderId);
+        } catch (LicenseException ex) {
+            throw new PermissionDeniedException("The required vocabulary licenses are no longer available.");
+        }
+    }
+
+    private void streamArchive(DownloadBundle bundle, long licenceHolderId, long downloadUserId,
+                               HttpServletResponse response) throws IOException {
+        String uuid = bundle.getUuid();
+        requireLicences(bundle, licenceHolderId);
         Path archive = Paths.get(fileHelper.getZipPath(uuid));
         if (!Files.isRegularFile(archive)) {
             throw new NotExistException("Download archive is no longer available", DownloadBundle.class);
         }
-        downloadsHistoryService.updateStatistics(bundle, userId);
+        downloadsHistoryService.updateStatistics(bundle, downloadUserId);
 
         String version = bundle.getCdmVersion().name().toLowerCase().replace(".", "_");
         String archiveName = String.format("vocabulary_download_%s_{%s}_%s.zip",

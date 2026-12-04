@@ -180,17 +180,17 @@ public class BundleGenerationService {
     private void sendEmail(DownloadBundle bundle, AthenaUser user, BundleType type, Map<String, String> includedVocabularies) {
         switch (type) {
             case V5_DELTAS:
-                emailService.sendDeltaDownloadLink(user, bundle.getName(), urlBuilder.downloadVocabulariesLink(bundle.getUuid()), bundle.getCdmVersion(),
+                emailService.sendDeltaDownloadLink(user, bundle.getName(), urlBuilder.downloadVocabulariesLink(bundle.getUuid(), bundle.getDownloadKey()), bundle.getCdmVersion(),
                         includedVocabularies, bundle.formattedVocabularyVersion(), bundle.formattedDeltaVersion()
                 );
                 break;
             case V5_HISTORIES:
-                emailService.sendVocabularyDownloadLink(user, bundle.getName(), urlBuilder.downloadVocabulariesLink(bundle.getUuid()),
+                emailService.sendVocabularyDownloadLink(user, bundle.getName(), urlBuilder.downloadVocabulariesLink(bundle.getUuid(), bundle.getDownloadKey()),
                         bundle.getCdmVersion(), includedVocabularies, bundle.formattedVocabularyVersion()
                 );
                 break;
             default:
-                emailService.sendVocabularyDownloadLink(user, bundle.getName(), urlBuilder.downloadVocabulariesLink(bundle.getUuid()),
+                emailService.sendVocabularyDownloadLink(user, bundle.getName(), urlBuilder.downloadVocabulariesLink(bundle.getUuid(), bundle.getDownloadKey()),
                         bundle.getCdmVersion(), includedVocabularies, bundle.formattedReleaseVersion()
                 );
                 break;

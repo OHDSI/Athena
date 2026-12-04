@@ -54,7 +54,7 @@ public class DownloadsControllerTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         try {
-            fixture.controller.getZippedBundle(fixture.bundle.getUuid(), response);
+            fixture.controller.getZippedBundle(fixture.bundle.getUuid(), fixture.bundle.getDownloadKey(), "", response);
             fail("a database record without its ZIP must not be reported as a server error");
         } catch (NotExistException expected) {
             assertEquals("Download archive is no longer available", expected.getMessage());
@@ -75,7 +75,7 @@ public class DownloadsControllerTest {
         Fixture fixture = fixture(zip);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        fixture.controller.getZippedBundle(fixture.bundle.getUuid(), response);
+        fixture.controller.getZippedBundle(fixture.bundle.getUuid(), fixture.bundle.getDownloadKey(), "", response);
 
         assertEquals("application/zip", response.getContentType());
         assertArrayEquals(archive, response.getContentAsByteArray());
