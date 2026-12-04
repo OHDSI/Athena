@@ -1,0 +1,33 @@
+src/test/java/com/odysseusinc/athena/service/impl/SearchDebugAccessTest.java
+  s_c3aac454aa055e::t_46ab0c14a0f806 24,46,53,56,101
+src/main/java/com/odysseusinc/athena/api/v1/controller/converter/ConceptSearchDTOToSolrQuery.java
+  s_c3aac454aa055e::t_2ff5997dd498a5 281-285,301
+src/main/java/com/odysseusinc/athena/service/SolrService.java
+  s_c3aac454aa055e::t_1f643ffd833cee 32
+src/main/java/com/odysseusinc/athena/service/checker/MaxLimit.java
+  s_c3aac454aa055e::t_f48b116799b35d 62
+src/main/java/com/odysseusinc/athena/service/impl/ConceptSearchPhraseToSolrQueryService.java
+  s_c3aac454aa055e::t_a81b1a196d20ad 10,38-44,56-73,77-92
+src/main/java/com/odysseusinc/athena/service/impl/SearchServiceImpl.java
+  s_c3aac454aa055e::t_def3554ab3e132 29-31,69,77,85,96,108,138-145
+src/main/java/com/odysseusinc/athena/service/impl/SolrServiceImpl.java
+  s_c3aac454aa055e::t_1e7f910d295df5 25,34-37,45-46,60-98
+src/test/java/com/odysseusinc/athena/service/impl/ConceptSearchClauseLimitTest.java
+  s_c3aac454aa055e::t_dc2b91b6a30c92 1-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "85a098b6e01d402d988c41e620ef7e183754e788",
+  "prompts": {},
+  "sessions": {
+    "s_c3aac454aa055e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
