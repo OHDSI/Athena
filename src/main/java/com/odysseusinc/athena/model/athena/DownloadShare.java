@@ -1,6 +1,8 @@
 package com.odysseusinc.athena.model.athena;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.util.UUID;
 import com.odysseusinc.athena.model.security.AthenaUser;
 import jakarta.validation.constraints.NotBlank;
 
@@ -22,6 +24,10 @@ public class DownloadShare {
     @SequenceGenerator(name = "download_share_pk_sequence", sequenceName = "download_share_seq", allocationSize = 1)
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "download_share_pk_sequence")
     private Long id;
+
+    @JsonIgnore
+    @Column(name = "download_key", nullable = false, updatable = false)
+    private UUID downloadKey = UUID.randomUUID();
 
     @NotNull
     @ManyToOne(optional = false, targetEntity = DownloadBundle.class)
@@ -49,6 +55,10 @@ public class DownloadShare {
         this.userEmail = email;
         this.ownerId = owner.getId();
         this.ownerName = owner.getUsername();
+    }
+
+    public UUID getDownloadKey() {
+        return downloadKey;
     }
 
     public Long getId() {

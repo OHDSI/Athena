@@ -41,6 +41,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public interface DownloadBundleRepository extends JpaRepository<DownloadBundle, Long> {
 
+    @Query(nativeQuery = true, value = "SELECT * FROM download_bundle WHERE id = :id FOR UPDATE")
+    DownloadBundle lockForShareChange(@Param("id") long id);
+
     @Query(nativeQuery = true, value = "SELECT user_id FROM download_bundle WHERE id = :id")
     Long getUserId(@Param("id") Long bundleId);
 

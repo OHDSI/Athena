@@ -22,6 +22,8 @@
 
 package com.odysseusinc.athena.model.athena;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.util.UUID;
 import com.google.common.base.MoreObjects;
 import com.odysseusinc.athena.api.v1.controller.converter.vocabulary.ReleaseVocabularyVersionConverter;
 import com.odysseusinc.athena.util.CDMVersion;
@@ -56,6 +58,10 @@ public class DownloadBundle {
     @SequenceGenerator(name = "download_bundle_pk_sequence", sequenceName = "download_bundle_seq", allocationSize = 1)
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "download_bundle_pk_sequence")
     private Long id;
+
+    @JsonIgnore
+    @Column(name = "download_key", nullable = false, updatable = false)
+    private UUID downloadKey = UUID.randomUUID();
 
     @NotBlank
     @Column
