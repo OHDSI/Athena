@@ -176,15 +176,9 @@ public class VocabularyServiceImpl implements VocabularyService {
     }
 
     @Override
-    public void generateBundle(DownloadBundle bundle, AthenaUser user) {
-
-        bundleGenerationQueueService.enqueue(bundle.getId());
-        log.info("Vocabulary generation queued for bundle [{}]", bundle.getId());
-    }
-
-    @Override
     public DownloadBundle saveDownloadItems(DownloadBundle bundle, List<Integer> idV4s) {
 
+        bundleGenerationQueueService.reserveSlot(bundle.getUserId());
         final DownloadBundle result = downloadBundleRepository.save(bundle);
         List<DownloadItem> items = idV4s.stream()
                 .map(id -> new DownloadItem(result, new VocabularyConversion(id)))
@@ -250,7 +244,7 @@ public class VocabularyServiceImpl implements VocabularyService {
         // Current vocabulary flags must not invalidate an older retained release: a
         // vocabulary can be disabled today while remaining present in that release.
         // Current rules are still enforced by regenerateDownloadBundleFromCurrentVersion.
-        generateBundle(downloadBundle, currentUser);
+        bundleGenerationQueueService.restoreArchived(bundleId, currentUser.getId());
         log.info("Vocabulary restoration started for bundle [{}]", downloadBundle.getId());
     }
 

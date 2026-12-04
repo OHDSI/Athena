@@ -37,8 +37,6 @@ public interface VocabularyService {
 
     List<UserVocabularyDTO> getAllForCurrentUser();
 
-    void generateBundle(DownloadBundle bundle, AthenaUser user);
-
     DownloadBundle saveBundle(String bundleName, List<Integer> idV4s, AthenaUser currentUser, CDMVersion version, Integer vocabularyVersion, boolean delta, Integer deltaVersion);
 
     DownloadBundle copyBundle(Long bundleId, String name, AthenaUser currentUser);

@@ -224,6 +224,7 @@ class BundleOwnershipTest {
         original.setVocabularies(List.of(new DownloadItem(original, vocabulary)));
 
         DownloadBundle replacement = Fn.create(DownloadBundle::new, bundle -> {
+            bundle.setUserId(owner.getId());
             bundle.setName(original.getName());
             bundle.setCdmVersion(CDMVersion.V5);
             bundle.setVocabularyVersion(2026_08_29);
@@ -261,7 +262,7 @@ class BundleOwnershipTest {
         vocabularyService.restoreDownloadBundle(BUNDLE_ID);
 
         verify(downloadBundleService).validate(archived);
-        verify(bundleGenerationQueueService).enqueue(BUNDLE_ID);
+        verify(bundleGenerationQueueService).restoreArchived(BUNDLE_ID, owner.getId());
         verifyNoInteractions(vocabularyConversionService);
     }
 

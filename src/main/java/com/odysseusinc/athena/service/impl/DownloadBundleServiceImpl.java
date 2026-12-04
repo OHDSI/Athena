@@ -50,7 +50,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import static com.odysseusinc.athena.service.DownloadBundleService.BundleType.*;
-import static java.util.stream.Collectors.toList;
 
 @Transactional
 @Service
@@ -121,9 +120,7 @@ public class DownloadBundleServiceImpl implements DownloadBundleService {
     public void archiveBefore(Date before) {
 
         Set<DownloadBundle> bundles = bundleRepository.findBefore(before);
-        bundles.forEach(uuid -> archiveByUuid(uuid.getUuid()));
-
-        fileRepository.deleteByDownloadBundleIdIn(bundles.stream().map(DownloadBundle::getId).collect(toList()));
+        bundles.forEach(this::archiveIfIdle);
     }
 
     public void archive(Long id) {
@@ -132,8 +129,9 @@ public class DownloadBundleServiceImpl implements DownloadBundleService {
         if (downloadBundle.isArchived()) {
             return;
         }
-        archiveByUuid(downloadBundle.getUuid());
-        fileRepository.deleteByDownloadBundleId(downloadBundle.getId());
+        if (!archiveIfIdle(downloadBundle)) {
+            throw new ValidationException("This bundle is generating. Try again after it finishes.");
+        }
     }
 
     @Override
@@ -219,10 +217,13 @@ public class DownloadBundleServiceImpl implements DownloadBundleService {
                 && versionService.isPresentInHistory(bundle.getDeltaVersion());
     }
 
-    private void archiveByUuid(String uuid) {
-
-        FileUtils.deleteQuietly(new File(fileHelper.getZipPath(uuid)));
-        bundleRepository.archiveByUuid(uuid);
+    private boolean archiveIfIdle(DownloadBundle bundle) {
+        if (bundleRepository.archiveByUuid(bundle.getUuid()) == 0) {
+            return false;
+        }
+        FileUtils.deleteQuietly(new File(fileHelper.getZipPath(bundle.getUuid())));
+        fileRepository.deleteByDownloadBundleId(bundle.getId());
+        return true;
     }
 
 }
