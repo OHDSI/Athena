@@ -33,6 +33,10 @@ and is included here as the `ui` submodule, built from source during packaging.
 
 ### Build and run
 
+Set `SALT` before starting Athena. For local development, generate a signing secret once
+with `openssl rand -base64 32` and store it in your local secret configuration. Reuse it
+across restarts and across replicas that must accept the same tokens.
+
 ```bash
 # Full build: compiles the UI submodule and packages it into the jar
 git submodule update --init
@@ -59,9 +63,8 @@ Profiles live in `properties/{dev,qa,prod,test}/`; the selected one is copied in
 build time. `dev` is the default. The settings worth knowing are the four datasources
 (`spring.datasource-db`, `-v4`, `-v5`, `-v5-history`), `athena.solrServerUrl`, and the public Athena URL.
 
-`dev` and `test` are self-contained and need nothing extra. The `qa` and `prod` profiles carry
-no addresses, credentials or key material of their own — every such value is written as
-`${VAR:}` and has to come from the environment:
+Every packaged profile requires a signing secret at runtime. Integration tests supply their own
+temporary secret. QA and production also support the following environment settings.
 
 | Variable | Purpose |
 |---|---|
