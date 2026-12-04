@@ -278,6 +278,11 @@ public class ConceptSearchDTOToSolrQuery {
 
     private void setAdditionalPriorities(SolrQuery query, QueryBoosts queryBoosts) {
 
+        // eDisMax treats the generated local-parameter expressions as ordinary text.
+        if (query.getQuery().startsWith("{!")) {
+            query.set("defType", "lucene");
+            return;
+        }
         query.set("defType", "edismax");
         query.set("bq", conceptSearchQueryPartCreator.additionalPriority(queryBoosts.getAdditionalBoosts()));
     }
@@ -293,6 +298,7 @@ public class ConceptSearchDTOToSolrQuery {
         List<String> ids = getWrappedInQuotationMarksUnavailableVocabularyIds();
         QueryBoosts queryBoosts = getQueryBoosts(source.getBoosts());
         SolrQuery result = baseQuery(source, ids, queryBoosts);
+        setAdditionalPriorities(result, queryBoosts);
         result.setSort(UNIQUE_KEY, SolrQuery.ORDER.asc);
         result.setStart(0);
         result.setRows(limitChecker.getMaxLimitPageSize());

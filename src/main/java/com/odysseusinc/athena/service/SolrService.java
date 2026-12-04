@@ -29,5 +29,5 @@ import org.apache.solr.client.solrj.response.QueryResponse;
 
 public interface SolrService {
 
-    QueryResponse search(SolrQuery solrQuery) throws IOException, SolrServerException;
+    QueryResponse search(SolrQuery solrQuery, String searchText) throws IOException, SolrServerException;
 }
