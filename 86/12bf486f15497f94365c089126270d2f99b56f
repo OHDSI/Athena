@@ -1,0 +1,28 @@
+properties/dev/application.properties
+  s_b6d9fec0e66f77::t_85d52342ce32ee 36
+src/test/java/com/odysseusinc/athena/glue/LocalEnvironmentInitializer.java
+  s_b6d9fec0e66f77::t_85d52342ce32ee 4,40
+properties/test/application.properties
+  s_b6d9fec0e66f77::t_85d52342ce32ee 15
+README.md
+  s_b6d9fec0e66f77::t_85d52342ce32ee 36-39,66-67
+src/test/java/com/odysseusinc/athena/security/jwt/JwtTokenServiceTest.java
+  s_b6d9fec0e66f77::t_85d52342ce32ee 38-40,75-84
+  s_b6d9fec0e66f77::t_d37d302f87370f 85-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8612bf486f15497f94365c089126270d2f99b56f",
+  "prompts": {},
+  "sessions": {
+    "s_b6d9fec0e66f77": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
