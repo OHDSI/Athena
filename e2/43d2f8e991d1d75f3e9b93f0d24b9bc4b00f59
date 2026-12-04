@@ -1,0 +1,21 @@
+.github/workflows/pr-validation.yml
+  s_b6d9fec0e66f77::t_031fb14105e663 5
+pom.xml
+  s_b6d9fec0e66f77::t_34be934867478f 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e243d2f8e991d1d75f3e9b93f0d24b9bc4b00f59",
+  "prompts": {},
+  "sessions": {
+    "s_b6d9fec0e66f77": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
