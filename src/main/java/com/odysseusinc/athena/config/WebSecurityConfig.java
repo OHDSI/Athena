@@ -27,8 +27,11 @@ import com.odysseusinc.athena.security.apitoken.ApiTokenAuthenticationFilter;
 import com.odysseusinc.athena.security.hmac.HmacVerifyingFilter;
 import com.odysseusinc.athena.security.jwt.JwtAuthenticationFilter;
 import com.odysseusinc.athena.security.jwt.JwtTokenService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
+import org.springframework.boot.servlet.filter.OrderedFormContentFilter;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -127,6 +130,20 @@ public class WebSecurityConfig {
         return PathPatternRequestMatcher.withDefaults().matcher(method, pattern);
     }
 
+    private static final RequestMatcher S2S_PATHS = matcher("/api/s2s/**");
+
+    /** Keep form-encoded S2S PUT bodies intact for bounded signature verification. */
+    @Bean
+    @ConditionalOnBooleanProperty(name = "spring.mvc.formcontent.filter.enabled", matchIfMissing = true)
+    public OrderedFormContentFilter formContentFilter() {
+        return new OrderedFormContentFilter() {
+            @Override
+            protected boolean shouldNotFilter(HttpServletRequest request) {
+                return S2S_PATHS.matches(request);
+            }
+        };
+    }
+
     /** Every request chain 2 should handle: POST-only registration, then the flat lists. */
     private static List<RequestMatcher> publicMatchers() {
 
@@ -205,7 +222,7 @@ public class WebSecurityConfig {
                                               ApiTokenAuthenticationFilter apiTokenFilter) throws Exception {
 
         return http
-                .securityMatcher("/api/s2s/**")
+                .securityMatcher(S2S_PATHS)
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))

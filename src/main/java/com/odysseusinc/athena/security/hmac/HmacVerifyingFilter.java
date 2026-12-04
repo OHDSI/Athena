@@ -6,8 +6,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StreamUtils;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import jakarta.servlet.FilterChain;
@@ -19,11 +17,11 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAmount;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Enumeration;
 import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.util.function.BiFunction;
 
 @Slf4j
 @Service
@@ -44,57 +42,80 @@ public class HmacVerifyingFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         String method = request.getMethod();
-        String clientId = request.getHeader(HEADER_CLIENT_ID);
-        if (clientId != null) {
-            if (METHODS.contains(method)) {
-                if (BODY_METHODS.contains(method)) {
-                    byte[] payload = StreamUtils.copyToByteArray(request.getInputStream());
-                    boolean result = verify(request, clientId, Optional.of(payload));
-                    request.setAttribute(ATTRIBUTE_HMAC_VALID, result);
-                    CachedPayloadRequestWrapper wrapper = new CachedPayloadRequestWrapper(request, payload);
-                    filterChain.doFilter(wrapper, response);
-                } else {
-                    boolean result = verify(request, clientId, Optional.empty());
-                    request.setAttribute(ATTRIBUTE_HMAC_VALID, result);
-                    filterChain.doFilter(request, response);
-                }
-            } else {
-                throw new HttpRequestMethodNotSupportedException("HTTP method [" + method + "] is not supported with [" + HEADER_CLIENT_ID + "] authentication mode");
-            }
-        } else {
-            filterChain.doFilter(request, response);
+        String nonce;
+        byte[] signature;
+        BiFunction<List<byte[]>, byte[], Boolean> verifier;
+        try {
+            String clientId = requiredHeader(request, HEADER_CLIENT_ID);
+            nonce = verifyNonce(request);
+            signature = decodeSignature(requiredHeader(request, HEADER_HMAC));
+            verifier = clients.getSignatureVerifier(clientId);
+        } catch (AuthenticationException ex) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            return;
         }
+
+        if (!METHODS.contains(method)) {
+            response.setHeader("Allow", String.join(", ", METHODS));
+            response.setStatus(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+            return;
+        }
+
+        List<byte[]> factors = new ArrayList<>();
+        factors.add(method.getBytes(StandardCharsets.UTF_8));
+        factors.add(request.getRequestURI().getBytes(StandardCharsets.UTF_8));
+        if (request.getQueryString() != null) {
+            factors.add(request.getQueryString().getBytes(StandardCharsets.UTF_8));
+        }
+        factors.add(nonce.getBytes(StandardCharsets.UTF_8));
+
+        HttpServletRequest verifiedRequest = request;
+        if (BODY_METHODS.contains(method)) {
+            int limit = clients.getMaxSignedBodyBytes();
+            if (request.getContentLengthLong() > limit) {
+                response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+                return;
+            }
+            byte[] payload = request.getInputStream().readNBytes(limit + 1);
+            if (payload.length > limit) {
+                response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+                return;
+            }
+            factors.add(payload);
+            verifiedRequest = new CachedPayloadRequestWrapper(request, payload);
+        }
+
+        if (!verifier.apply(factors, signature)) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        verifiedRequest.setAttribute(ATTRIBUTE_HMAC_VALID, true);
+        filterChain.doFilter(verifiedRequest, response);
     }
 
-    private boolean verify(HttpServletRequest request, String clientId, Optional<byte[]> payload) {
-        String method = request.getMethod();
-        String uri = request.getRequestURI();
-        String queryString = request.getQueryString();
-        String signature = request.getHeader(HEADER_HMAC);
-        try {
-            String nonce = verifyNonce(request);
+    private static String requiredHeader(HttpServletRequest request, String name) {
+        Enumeration<String> values = request.getHeaders(name);
+        if (!values.hasMoreElements()) {
+            throw new BadCredentialsException("Missing " + name);
+        }
+        String value = values.nextElement();
+        if (value.isBlank() || values.hasMoreElements()) {
+            throw new BadCredentialsException("Invalid " + name);
+        }
+        return value;
+    }
 
-            Stream<byte[]> meta = Stream.of(method, uri, queryString, nonce).filter(Objects::nonNull).map(s -> s.getBytes(StandardCharsets.UTF_8));
-            List<byte[]> factors = payload.map(body -> Stream.concat(meta, Stream.of(body))).orElse(meta).collect(Collectors.toList());
-            return clients.getSignatureVerifier(clientId).apply(factors, signature);
-        } catch (BadCredentialsException e) {
-            log.info("Signature verification failed for [" + uri + "]: " + e.getMessage());
-            return false;
-        } catch (AuthenticationException e) {
-            // An unrecognised client id reaches here as AuthenticationCredentialsNotFoundException
-            // from ApiClients. Uncaught, it surfaces as a 500 rather than a refusal — and this
-            // filter inspects every request that carries the header, so the fault is not
-            // confined to the server-to-server paths.
-            log.info("No usable client credentials for [" + uri + "]: " + e.getMessage());
-            return false;
+    private static byte[] decodeSignature(String header) {
+        try {
+            return Base64.getDecoder().decode(header);
+        } catch (IllegalArgumentException ex) {
+            throw new BadCredentialsException("Invalid signature header", ex);
         }
     }
 
     private String verifyNonce(HttpServletRequest request) {
         Instant now = Instant.now();
-        String nonce = Optional.ofNullable(request.getHeader(HEADER_NONCE)).orElseThrow(() ->
-                new BadCredentialsException("Missing [" + HEADER_NONCE + "] header, reference value [" + now.toString() + "]")
-        );
+        String nonce = requiredHeader(request, HEADER_NONCE);
         try {
             Instant parse = Instant.parse(nonce);
             TemporalAmount tolerance = clients.getTimeTolerance();

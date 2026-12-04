@@ -99,7 +99,7 @@ public class ApiClientsDebugSignatureTest {
     private void submitABadSignature(ApiClients clients) throws Exception {
 
         List<byte[]> factors = Collections.singletonList("GET/api/s2s/vocabularies".getBytes("UTF-8"));
-        String wrong = Base64.getEncoder().encodeToString(new byte[]{1, 2, 3});
+        byte[] wrong = {1, 2, 3};
 
         assertFalse("the request must still be rejected",
                 clients.getSignatureVerifier("pd").apply(factors, wrong));
