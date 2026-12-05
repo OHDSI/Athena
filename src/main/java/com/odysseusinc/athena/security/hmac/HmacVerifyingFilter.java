@@ -13,6 +13,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -21,6 +22,8 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.function.BiFunction;
 
 @Slf4j
@@ -30,24 +33,35 @@ public class HmacVerifyingFilter extends OncePerRequestFilter {
     public static final String ATTRIBUTE_HMAC_VALID = "HMAC_VALID";
 
     public static final List<String> METHODS = ImmutableList.of("GET", "HEAD", "POST", "PUT", "DELETE");
-    public static final List<String> BODY_METHODS = ImmutableList.of("POST", "PUT");
 
     public static final String HEADER_CLIENT_ID = "X-Athena-Client-Id";
     public static final String HEADER_HMAC = "X-Athena-Hmac";
     public static final String HEADER_NONCE = "X-Athena-Nonce";
 
+    public static final String HEADER_REQUEST_ID = "X-Athena-Request-Id";
+
     @Autowired
     private ApiClients clients;
+
+    @Autowired
+    private SignedRequestStore requests;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         String method = request.getMethod();
         String nonce;
+        String clientId;
+        String auth;
+        String contentType;
+        UUID requestId;
         byte[] signature;
         BiFunction<List<byte[]>, byte[], Boolean> verifier;
         try {
-            String clientId = requiredHeader(request, HEADER_CLIENT_ID);
+            clientId = requiredHeader(request, HEADER_CLIENT_ID);
             nonce = verifyNonce(request);
+            requestId = parseRequestId(requiredHeader(request, HEADER_REQUEST_ID));
+            auth = requiredHeader(request, "X-Athena-Auth");
+            contentType = singleHeader(request, "Content-Type");
             signature = decodeSignature(requiredHeader(request, HEADER_HMAC));
             verifier = clients.getSignatureVerifier(clientId);
         } catch (AuthenticationException ex) {
@@ -61,46 +75,66 @@ public class HmacVerifyingFilter extends OncePerRequestFilter {
             return;
         }
 
+        int limit = clients.getMaxSignedBodyBytes();
+        if (request.getContentLengthLong() > limit) {
+            response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+            return;
+        }
+        byte[] payload = request.getInputStream().readNBytes(limit + 1);
+        if (payload.length > limit) {
+            response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+            return;
+        }
+
+        // Fixed order and explicit byte lengths keep adjacent URI, query and body fields distinct.
         List<byte[]> factors = new ArrayList<>();
-        factors.add(method.getBytes(StandardCharsets.UTF_8));
-        factors.add(request.getRequestURI().getBytes(StandardCharsets.UTF_8));
-        if (request.getQueryString() != null) {
-            factors.add(request.getQueryString().getBytes(StandardCharsets.UTF_8));
+        for (String field : List.of("Athena-S2S-v2", clientId, method, request.getRequestURI(),
+                Objects.toString(request.getQueryString(), ""), nonce, requestId.toString(), auth,
+                Objects.toString(contentType, ""))) {
+            addField(factors, field.getBytes(StandardCharsets.UTF_8));
         }
-        factors.add(nonce.getBytes(StandardCharsets.UTF_8));
-
-        HttpServletRequest verifiedRequest = request;
-        if (BODY_METHODS.contains(method)) {
-            int limit = clients.getMaxSignedBodyBytes();
-            if (request.getContentLengthLong() > limit) {
-                response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
-                return;
-            }
-            byte[] payload = request.getInputStream().readNBytes(limit + 1);
-            if (payload.length > limit) {
-                response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
-                return;
-            }
-            factors.add(payload);
-            verifiedRequest = new CachedPayloadRequestWrapper(request, payload);
-        }
-
-        if (!verifier.apply(factors, signature)) {
+        addField(factors, payload);
+        if (!verifier.apply(factors, signature)
+                || !requests.claim(clientId, requestId, Instant.parse(nonce), clients.getTimeTolerance())) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
+        HttpServletRequest verifiedRequest = new CachedPayloadRequestWrapper(request, payload);
         verifiedRequest.setAttribute(ATTRIBUTE_HMAC_VALID, true);
         filterChain.doFilter(verifiedRequest, response);
     }
 
+    private static void addField(List<byte[]> factors, byte[] bytes) {
+        factors.add(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+        factors.add(bytes);
+    }
+
+    private static UUID parseRequestId(String text) {
+        try {
+            UUID id = UUID.fromString(text);
+            if (id.toString().equals(text)) {
+                return id;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Reject malformed and noncanonical UUIDs alike.
+        }
+        throw new BadCredentialsException("Invalid request ID");
+    }
+
     private static String requiredHeader(HttpServletRequest request, String name) {
-        Enumeration<String> values = request.getHeaders(name);
-        if (!values.hasMoreElements()) {
+        String value = singleHeader(request, name);
+        if (value == null || value.isBlank()) {
             throw new BadCredentialsException("Missing " + name);
         }
+        return value;
+    }
+
+    private static String singleHeader(HttpServletRequest request, String name) {
+        Enumeration<String> values = request.getHeaders(name);
+        if (!values.hasMoreElements()) return null;
         String value = values.nextElement();
-        if (value.isBlank() || values.hasMoreElements()) {
-            throw new BadCredentialsException("Invalid " + name);
+        if (values.hasMoreElements()) {
+            throw new BadCredentialsException("Duplicate " + name);
         }
         return value;
     }

@@ -57,18 +57,18 @@ class AccountRequestLimits {
         if (delay > 0 || email == null || email.isBlank() || email.length() > 255) {
             return delay;
         }
-        return take("login-email", email.strip(), loginEmail);
+        return take("login-ip-email", address + "\n" + email.strip(), loginEmail);
     }
 
     int registrationDelay(String address, String email) {
         int delay = take("register-ip", address, registerAddress);
         if (delay > 0 || email == null || email.isBlank() || email.length() > 128) return delay;
-        return take("register-email", email.strip(), registerEmail);
+        return take("register-ip-email", address + "\n" + email.strip(), registerEmail);
     }
 
     boolean allowReminder(String address, String email) {
         return take("reminder-ip", address, reminderAddress) == 0
-                && take("reminder-email", email.strip(), reminderEmail) == 0;
+                && take("reminder-ip-email", address + "\n" + email.strip(), reminderEmail) == 0;
     }
 
     int confirmationDelay(String address) {
@@ -80,7 +80,8 @@ class AccountRequestLimits {
     }
 
     // The upsert serializes admissions for one subject across all Athena replicas.
-    // Use the database's lower() here and in the credential lookup so email aliases share a quota.
+    // Scope address/email budgets to the requesting client. A remote caller cannot spend
+    // another client's budget by submitting the same email address.
     private int take(String scope, String subject, int maximum) {
         return jdbc.sql("""
                 INSERT INTO account_request_limits AS b (scope, subject_hash, attempts, expires_at)

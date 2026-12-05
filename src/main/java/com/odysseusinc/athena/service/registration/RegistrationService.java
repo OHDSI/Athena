@@ -45,17 +45,6 @@ public class RegistrationService {
             throw new Rejected("password", "Password exceeds the bcrypt limit of 72 UTF-8 bytes.");
         }
 
-        // The same form can renew an expired challenge using the original password.
-        // A retry never replaces a credential or edits an existing user's profile.
-        var expired = jdbc.sql("""
-                SELECT password FROM users_data WHERE lower(email) = lower(:email)
-                    AND confirmation_expires_at <= CURRENT_TIMESTAMP FOR UPDATE
-                """).param("email", form.getEmail()).query(String.class).optional();
-        if (expired.isPresent() && passwords.matches(form.getPassword(), expired.get())) {
-            queue.enqueueConfirmation(form.getEmail());
-            return;
-        }
-
         var address = form.getAddress();
         long country = jdbc.sql("SELECT id FROM countries WHERE alfa2 = upper(:code)")
                 .param("code", address.getCountry().getIsoCode()).query(Long.class).optional()
@@ -66,6 +55,20 @@ public class RegistrationService {
             throw new Rejected("professionalTypeId", "Select a valid professional type.");
         }
 
+        // The same form can renew an expired challenge using the original password.
+        // A retry never replaces a credential or edits an existing user's profile.
+        var expired = jdbc.sql("""
+                SELECT password FROM users_data WHERE lower(email) = lower(:email)
+                    AND confirmation_expires_at <= CURRENT_TIMESTAMP FOR UPDATE
+                """).param("email", form.getEmail()).query(String.class).optional();
+        if (expired.isPresent()) {
+            if (passwords.matches(form.getPassword(), expired.get())) {
+                queue.enqueueConfirmation(form.getEmail());
+            }
+            return;
+        }
+
+        String passwordHash = passwords.encode(form.getPassword());
         long user = jdbc.sql("""
                 INSERT INTO users (id, login, origin, email, firstname, middlename, lastname, organization)
                 SELECT nextval('users_seq'), :email, 'Athena', :email, :first, :middle, :last, :org
@@ -74,7 +77,7 @@ public class RegistrationService {
                 """).param("email", form.getEmail()).param("first", form.getFirstname())
                 .param("middle", form.getMiddlename()).param("last", form.getLastname())
                 .param("org", form.getOrganization()).query(Long.class).optional()
-                .orElseThrow(RegistrationService::emailTaken);
+                .orElseThrow(ExistingAccount::new);
 
         int inserted = jdbc.sql("""
                 INSERT INTO users_data (athena_user_id, email, password, department, professional_type_id,
@@ -82,14 +85,14 @@ public class RegistrationService {
                 VALUES (:user, :email, :hash, :department, :profession, :country, :province, :address1,
                     :address2, :city, :zip, :mobile, :phone, :contact)
                 ON CONFLICT (lower(email)) DO NOTHING
-                """).param("user", user).param("email", form.getEmail()).param("hash", passwords.encode(form.getPassword()))
+                """).param("user", user).param("email", form.getEmail()).param("hash", passwordHash)
                 .param("department", form.getDepartment()).param("profession", form.getProfessionalTypeId())
                 .param("country", country).param("province", province).param("address1", address.getAddress1())
                 .param("address2", address.getAddress2()).param("city", address.getCity()).param("zip", address.getZipCode())
                 .param("mobile", address.getMobile()).param("phone", address.getPhone()).param("contact", address.getContactEmail())
                 .update();
         if (inserted == 0) {
-            throw emailTaken();
+            throw new ExistingAccount();
         }
         jdbc.sql("""
                 INSERT INTO users_roles (user_id, role_id)
@@ -108,9 +111,7 @@ public class RegistrationService {
                 .orElseThrow(() -> new Rejected("address.stateProvince", "Select a province in the selected country."));
     }
 
-    private static Rejected emailTaken() {
-        return new Rejected("email", "This email address is already registered.");
-    }
+    public static class ExistingAccount extends RuntimeException {}
 
     public boolean confirm(String token) {
         return jdbc.sql("""

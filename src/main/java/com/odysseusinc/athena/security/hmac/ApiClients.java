@@ -61,7 +61,7 @@ public class ApiClients {
      */
     private Duration timeTolerance = Duration.ofMinutes(1);
 
-    /** Maximum signed POST or PUT body size in bytes. Allow one extra byte to detect overflow. */
+    /** Maximum signed request body size in bytes. Allow one extra byte to detect overflow. */
     private int maxSignedBodyBytes = 1024 * 1024;
 
     public void setMaxSignedBodyBytes(int limit) {
