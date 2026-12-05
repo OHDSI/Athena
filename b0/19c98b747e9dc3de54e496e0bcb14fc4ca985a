@@ -1,0 +1,19 @@
+ui
+  s_c3aac454aa055e::t_6e1cd2527b5267 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b019c98b747e9dc3de54e496e0bcb14fc4ca985a",
+  "prompts": {},
+  "sessions": {
+    "s_c3aac454aa055e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
