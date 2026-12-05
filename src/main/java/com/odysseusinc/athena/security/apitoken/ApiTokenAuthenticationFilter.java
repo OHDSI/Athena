@@ -43,12 +43,12 @@ import java.util.Optional;
  * confirmed the request signature.
  * <p>
  * Replaces pac4j's {@code ApiTokenAuthClient} / {@code ApiTokenBearerHeaderExtractor}
- * / {@code ApiTokenAuthenticator}. The wire contract is unchanged — clients keep
- * sending:
+ * / {@code ApiTokenAuthenticator}. Clients send:
  * <pre>
  *   X-Athena-Client-Id: &lt;client&gt;
  *   X-Athena-Auth: Bearer &lt;token&gt;
  *   X-Athena-Nonce: &lt;ISO-8601 instant&gt;
+ *   X-Athena-Request-Id: &lt;unique lowercase UUID&gt;
  *   X-Athena-Hmac: &lt;signature&gt;
  * </pre>
  * The HMAC gate is the important part: a token alone must never be sufficient. This

@@ -22,6 +22,9 @@ class SignedBodyLimitTest {
     @BeforeEach
     void configure() {
         ReflectionTestUtils.setField(filter, "clients", clients);
+        var requests = mock(SignedRequestStore.class);
+        ReflectionTestUtils.setField(filter, "requests", requests);
+        when(requests.claim(anyString(), any(), any(), any())).thenReturn(true);
         when(clients.getTimeTolerance()).thenReturn(Duration.ofMinutes(1));
         when(clients.getMaxSignedBodyBytes()).thenReturn(4);
         when(clients.getSignatureVerifier("test")).thenReturn((factors, signature) -> true);
@@ -32,6 +35,8 @@ class SignedBodyLimitTest {
     private MockHttpServletRequest request() {
         var request = new MockHttpServletRequest("PUT", "/api/s2s/test");
         request.addHeader(HEADER_CLIENT_ID, "test");
+        request.addHeader(HEADER_REQUEST_ID, java.util.UUID.randomUUID().toString());
+        request.addHeader("X-Athena-Auth", "Bearer fixture");
         request.addHeader(HEADER_NONCE, Instant.now().toString());
         request.addHeader(HEADER_HMAC, "AQ==");
         return spy(request);
@@ -45,7 +50,7 @@ class SignedBodyLimitTest {
 
     @Test
     void rejectsInvalidSigningHeadersWithoutOpeningBody() throws Exception {
-        for (String header : new String[]{HEADER_CLIENT_ID, HEADER_NONCE, HEADER_HMAC}) {
+        for (String header : new String[]{HEADER_CLIENT_ID, HEADER_NONCE, HEADER_HMAC, HEADER_REQUEST_ID, "X-Athena-Auth"}) {
             var missing = request();
             missing.removeHeader(header);
             expectRejection(missing, 403);
