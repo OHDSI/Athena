@@ -1,0 +1,18 @@
+pom.xml
+  h_7f60897e49550e 9,36,58,139
+src/main/java/com/odysseusinc/athena/config/SwaggerConfig.java
+  h_7f60897e49550e 29-30,33-34,41-47,52
+ui
+  h_7f60897e49550e 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4325e4a8ba18b58e150cacc017af4f0af7e9a636",
+  "prompts": {},
+  "humans": {
+    "h_7f60897e49550e": {
+      "author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
