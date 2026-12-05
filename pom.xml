@@ -6,7 +6,7 @@
 
     <groupId>com.odysseusinc.athena</groupId>
     <artifactId>athena</artifactId>
-    <version>1.18.3</version>
+    <version>1.19.0</version>
     <packaging>jar</packaging>
 
     <parent>
@@ -33,7 +33,7 @@
         <build.id>${BUILD_TIMESTAMP}</build.id>
         <guava.version>33.7.2-jre</guava.version>
         <lombok.version>1.18.46</lombok.version>
-        <postgresql.version>42.7.13</postgresql.version>
+        <postgresql.version>42.7.15</postgresql.version>
         <json.version>20260814</json.version>
         <commons-beanutils.version>1.11.0</commons-beanutils.version>
         <nimbus-jose-jwt.version>10.9.1</nimbus-jose-jwt.version>
@@ -55,7 +55,7 @@
         <maven.resources.skip.ui>false</maven.resources.skip.ui>
         <!-- Pinned for reproducibility. Any current LTS works now that node-sass (which
              needed a matching prebuilt binary) is gone from AthenaUI. -->
-        <node.version>v24.20.0</node.version>
+        <node.version>v24.23.0</node.version>
     </properties>
 
     <profiles>
@@ -136,7 +136,7 @@
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>3.1.0</version>
+            <version>3.1.1</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

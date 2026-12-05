@@ -26,20 +26,30 @@ import io.swagger.v3.oas.models.ExternalDocumentation;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.hateoas.server.LinkRelationProvider;
+import org.springframework.hateoas.server.core.DefaultLinkRelationProvider;
 
 
 @Configuration
 public class SwaggerConfig {
 
     @Bean
-    public OpenAPI athenaAPI() {
+    @ConditionalOnMissingBean(LinkRelationProvider.class)
+    public LinkRelationProvider linkRelationProvider() {
+        return new DefaultLinkRelationProvider();
+    }
+
+    @Bean
+    public OpenAPI athenaAPI(@Value("${project.version}") String version) {
 
         return new OpenAPI()
                 .info(new Info().title("Athena REST API")
                         .description("OHDSI Athena")
-                        .version("v1.12.1")
+                        .version("v" + version)
                         .license(new License().name("Apache 2.0").url("http://springdoc.org")))
                 .externalDocs(new ExternalDocumentation()
                         .description("Athena Wiki")
