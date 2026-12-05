@@ -68,7 +68,7 @@ public class DownloadShareServiceImpl implements DownloadShareService {
     @Override
     public void change(long bundleId, List<String> emails, AthenaUser user) {
 
-        DownloadBundle bundle = downloadBundleRepository.getOne(bundleId);
+        DownloadBundle bundle = downloadBundleRepository.lockForShareChange(bundleId);
         if (emails.isEmpty()) {
             deleteByDownloadBundle(bundle);
             return;
@@ -97,7 +97,7 @@ public class DownloadShareServiceImpl implements DownloadShareService {
         newSharedBundles.forEach(downloadShare -> {
             AthenaUser recipient = userService.getUser(downloadShare.getUserEmail());
             if (recipient != null) {
-                final String bundleUrl = urlBuilder.downloadVocabulariesLink(bundle.getUuid());
+                final String bundleUrl = urlBuilder.downloadVocabulariesLink(bundle.getUuid(), downloadShare.getDownloadKey());
                 switch (this.downloadBundleService.getType(bundle)) {
                     case V5_DELTAS:
                         emailService.sendDeltaWereSharedNotification(recipient, bundleOwner, bundleUrl, bundle.getCdmVersion(),

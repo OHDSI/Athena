@@ -45,10 +45,10 @@ import java.util.List;
  * <h2>Not really CSV</h2>
  * The old configuration used {@code NO_QUOTE_CHARACTER} and {@code NO_ESCAPE_CHARACTER}, so
  * output is simply the values joined by the separator and terminated with {@code \n}, with
- * {@code null} written as an empty field. That is reproduced exactly, including the
+ * {@code null} written as an empty field. Vocabulary bundle output preserves that contract, including the
  * consequence that <b>a value containing the separator or a newline corrupts the file</b> — a
  * concept name containing a tab silently shifts every later column. Fixing that would change
- * the format of every generated file, so it is left alone.
+ * the published bundle format. Spreadsheet exports instead quote and escape fields.
  * <p>
  * The byte-level output is locked by {@code AthenaCsvWriterGoldenTest}, whose expectations
  * were captured by running the previous implementation against the vendored jar on JDK 8.
@@ -131,7 +131,7 @@ public class AthenaCSVWriter implements Closeable {
                 line.append(separator);
             }
             if (values[i] != null) {
-                line.append(neutraliseFormulas ? neutralise(String.valueOf(values[i])) : values[i]);
+                line.append(neutraliseFormulas ? spreadsheetField(String.valueOf(values[i])) : values[i]);
             }
         }
         line.append(LINE_END);
@@ -142,7 +142,15 @@ public class AthenaCSVWriter implements Closeable {
      * Characters that make Excel, LibreOffice and Google Sheets treat a cell as a formula
      * rather than text when it appears first.
      */
-    private static final String FORMULA_TRIGGERS = "=+-@\t\r";
+    private static final String FORMULA_TRIGGERS = "=+-@\t\r\n";
+
+    private String spreadsheetField(String value) {
+        String text = neutralise(value);
+        if (text.indexOf(separator) >= 0 || text.indexOf('"') >= 0 || text.indexOf('\r') >= 0 || text.indexOf('\n') >= 0) {
+            return "\"" + text.replace("\"", "\"\"") + "\"";
+        }
+        return text;
+    }
 
     /**
      * Prefixing with an apostrophe is the standard neutralisation — spreadsheets read it as
@@ -151,7 +159,9 @@ public class AthenaCSVWriter implements Closeable {
      */
     private static String neutralise(String value) {
 
-        if (value.isEmpty() || FORMULA_TRIGGERS.indexOf(value.charAt(0)) < 0) {
+        String leading = value.stripLeading();
+        if (value.isEmpty() || (FORMULA_TRIGGERS.indexOf(value.charAt(0)) < 0
+                && (leading.isEmpty() || FORMULA_TRIGGERS.indexOf(leading.charAt(0)) < 0))) {
             return value;
         }
         if (value.charAt(0) == '-' && isNumber(value)) {

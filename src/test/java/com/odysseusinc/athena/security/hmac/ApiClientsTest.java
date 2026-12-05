@@ -239,13 +239,13 @@ public class ApiClientsTest {
         return clients;
     }
 
-    private String sign(KeyPair pair, String algorithm, List<byte[]> factors) throws Exception {
+    private byte[] sign(KeyPair pair, String algorithm, List<byte[]> factors) throws Exception {
 
         Signature signature = Signature.getInstance(algorithm);
         signature.initSign(pair.getPrivate());
         for (byte[] factor : factors) {
             signature.update(factor);
         }
-        return Base64.getEncoder().encodeToString(signature.sign());
+        return signature.sign();
     }
 }

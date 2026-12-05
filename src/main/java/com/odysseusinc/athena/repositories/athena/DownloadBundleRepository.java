@@ -41,15 +41,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public interface DownloadBundleRepository extends JpaRepository<DownloadBundle, Long> {
 
+    @Query(nativeQuery = true, value = "SELECT * FROM download_bundle WHERE id = :id FOR UPDATE")
+    DownloadBundle lockForShareChange(@Param("id") long id);
+
     @Query(nativeQuery = true, value = "SELECT user_id FROM download_bundle WHERE id = :id")
     Long getUserId(@Param("id") Long bundleId);
 
     @Transactional
     @Modifying
-    @Query(nativeQuery = true, value = "UPDATE download_bundle SET status = 'ARCHIVED' WHERE uuid = :uuid")
-    void archiveByUuid(@Param("uuid") String uuid);
+    @Query(nativeQuery = true, value = "UPDATE download_bundle SET status = 'ARCHIVED' WHERE uuid = :uuid AND status <> 'GENERATING'")
+    int archiveByUuid(@Param("uuid") String uuid);
 
-    @Query(nativeQuery = true, value = "SELECT * FROM download_bundle WHERE created < :before AND status != 'ARCHIVED'")
+    @Query(nativeQuery = true, value = "SELECT * FROM download_bundle WHERE created < :before AND status NOT IN ('GENERATING', 'ARCHIVED')")
     Set<DownloadBundle> findBefore(@Param("before") Date before);
 
     List<DownloadBundle> findByUserId(Long userId, Sort sort);
@@ -61,23 +64,44 @@ public interface DownloadBundleRepository extends JpaRepository<DownloadBundle, 
     boolean existsByStatus(DownloadBundleStatus status);
 
     @Query(nativeQuery = true, value = """
-            SELECT *
-            FROM download_bundle
-            WHERE status = 'PENDING'
-            ORDER BY created, id
-            FOR UPDATE SKIP LOCKED
-            LIMIT 1
+            SELECT b.*
+            FROM download_bundle b
+            LEFT JOIN bundle_queue_turn t ON t.user_id = b.user_id
+            WHERE b.status = 'PENDING'
+            ORDER BY t.last_claim NULLS FIRST, b.created, b.id
+            LIMIT 1 FOR UPDATE OF b SKIP LOCKED
             """)
     Optional<DownloadBundle> findNextPendingForUpdate();
 
+    // Take both types of lock through the same EntityManager that changes queue state.
+    @Query(nativeQuery = true, value = "SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE")
+    long lockOwner(@Param("id") long ownerId);
+
+    @Query(nativeQuery = true, value = "SELECT 1 FROM pg_advisory_xact_lock(:lockId)")
+    int lockClaims(@Param("lockId") long lockId);
+
+    @Modifying
     @Query(nativeQuery = true, value = """
-            SELECT *
-            FROM download_bundle
-            WHERE id = :bundleId
-              AND status = 'PENDING'
-            FOR UPDATE
+            INSERT INTO bundle_queue_turn (user_id, last_claim)
+            SELECT id, nextval('bundle_queue_claim_seq') FROM users WHERE id = :id
+            ON CONFLICT (user_id) DO UPDATE SET last_claim = EXCLUDED.last_claim
             """)
-    Optional<DownloadBundle> findPendingByIdForUpdate(@Param("bundleId") long bundleId);
+    void recordClaim(@Param("id") long ownerId);
+
+    @Query(nativeQuery = true, value = """
+            SELECT count(*) FROM download_bundle
+            WHERE user_id = :ownerId AND status IN ('PENDING', 'GENERATING')
+            """)
+    long countOutstanding(@Param("ownerId") long ownerId);
+
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            UPDATE download_bundle SET status = 'PENDING', generation_started_at = NULL,
+                generation_heartbeat_at = NULL, generation_worker = NULL,
+                generation_failure = NULL, generation_attempts = 0
+            WHERE id = :id AND user_id = :ownerId AND status = 'ARCHIVED'
+            """)
+    int restoreArchived(@Param("id") long id, @Param("ownerId") long ownerId);
 
     @Transactional
     @Modifying

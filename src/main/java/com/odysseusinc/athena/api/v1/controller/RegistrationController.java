@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import static com.odysseusinc.athena.api.v1.controller.dto.arachne.ArachnePortalResponse.ErrorCode.ALREADY_EXIST;
 import static com.odysseusinc.athena.api.v1.controller.dto.arachne.ArachnePortalResponse.ErrorCode.NO_ERROR;
 import static com.odysseusinc.athena.api.v1.controller.dto.arachne.ArachnePortalResponse.ErrorCode.VALIDATION_ERROR;
 
@@ -49,10 +48,9 @@ public class RegistrationController {
         }
         try {
             registration.register(form);
+        } catch (RegistrationService.ExistingAccount ignored) {
+            // The transaction has rolled back. Return the same acknowledgement as for a new account.
         } catch (RegistrationService.Rejected e) {
-            if ("email".equals(e.field())) {
-                response.setErrorCode(ALREADY_EXIST.getCode());
-            }
             response.getValidatorErrors().put(e.field(), e.getMessage());
             response.setErrorMessage(e.getMessage());
             return ResponseEntity.badRequest().body(response);

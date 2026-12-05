@@ -1,6 +1,7 @@
 package com.odysseusinc.athena.glue;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -36,6 +37,7 @@ public class LocalEnvironmentInitializer implements ApplicationContextInitialize
 
     @Override
     public void initialize(ConfigurableApplicationContext context) {
+        TestPropertyValues.of("SALT=" + UUID.randomUUID()).applyTo(context);
         containers.forEach((name, container) -> {
             if (name.equals("athena_cdm_v5_history")) {
                 container.setCommand("postgres", "-c", "fsync=off", "-c", "log_statement=all", "-c", "log_min_messages=NOTICE");

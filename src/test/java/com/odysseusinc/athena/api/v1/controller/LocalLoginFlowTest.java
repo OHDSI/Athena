@@ -81,24 +81,25 @@ class LocalLoginFlowTest {
         for (int attempt = 0; attempt < 10; attempt++) {
             login(email, "incorrect").andExpect(status().isUnauthorized());
         }
+        login(" LOGIN-LIMIT@EXAMPLE.ORG ", "incorrect").andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", org.hamcrest.Matchers.matchesPattern("[1-9][0-9]*")));
         mvc.perform(post("/api/v1/users/login").with(request -> {
             request.setRemoteAddr("192.0.2.80");
             return request;
         }).contentType("application/json").content("""
                 {"email":" LOGIN-LIMIT@EXAMPLE.ORG ","password":"incorrect"}
-                """)).andExpect(status().isTooManyRequests())
-                .andExpect(header().string("Retry-After", org.hamcrest.Matchers.matchesPattern("[1-9][0-9]*")))
+                """)).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errorMessage").isString());
 
         JdbcClient.create(dataSource).sql("""
                 UPDATE account_request_limits SET expires_at = now() - interval '1 second'
-                WHERE scope = 'login-email' AND subject_hash = encode(sha256(convert_to(?, 'UTF8')), 'hex')
-                """).param(email).update();
+                WHERE scope = 'login-ip-email' AND subject_hash = encode(sha256(convert_to(?, 'UTF8')), 'hex')
+                """).param("127.0.0.1\n" + email).update();
         login(email, "incorrect").andExpect(status().isUnauthorized());
     }
 
     @Test void clientBudgetsAreIndependentAndBlockAttemptsAcrossEmails() {
-        var limits = new AccountRequestLimits(dataSource, 900, 1, 10, 1, 5, 1, 1, 1, 1);
+        var limits = new AccountRequestLimits(dataSource, 900, 1, 10, 1, 1, 1, 1, 1, 1);
         String client = "192.0.2.96";
         assertEquals(0, limits.loginDelay(client, "first-limit@example.org"));
         org.junit.jupiter.api.Assertions.assertTrue(limits.loginDelay(client, "second-limit@example.org") > 0);
@@ -106,7 +107,8 @@ class LocalLoginFlowTest {
         org.junit.jupiter.api.Assertions.assertFalse(limits.allowReminder(client, "second-limit@example.org"));
         assertEquals(0, limits.registrationDelay(client, "register-limit@example.org"));
         org.junit.jupiter.api.Assertions.assertTrue(limits.registrationDelay(client, "other-limit@example.org") > 0);
-        org.junit.jupiter.api.Assertions.assertTrue(limits.registrationDelay("192.0.2.98", "REGISTER-LIMIT@example.org") > 0);
+        assertEquals(0, limits.registrationDelay("192.0.2.98", "REGISTER-LIMIT@example.org"));
+        org.junit.jupiter.api.Assertions.assertTrue(limits.allowReminder("192.0.2.98", "FIRST-LIMIT@example.org"));
         assertEquals(0, limits.confirmationDelay(client));
         org.junit.jupiter.api.Assertions.assertTrue(limits.confirmationDelay(client) > 0);
         assertEquals(0, limits.resetDelay(client));

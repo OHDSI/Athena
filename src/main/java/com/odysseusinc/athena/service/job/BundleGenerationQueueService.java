@@ -1,25 +1,20 @@
 package com.odysseusinc.athena.service.job;
 
-import com.odysseusinc.athena.exceptions.NotExistException;
+import com.odysseusinc.athena.exceptions.BundleQueueFullException;
 import com.odysseusinc.athena.model.athena.DownloadBundle;
 import com.odysseusinc.athena.repositories.athena.DownloadBundleRepository;
 import com.odysseusinc.athena.util.DownloadBundleStatus;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.sql.DataSource;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Optional;
 
 import static com.odysseusinc.athena.util.DownloadBundleStatus.GENERATING;
-import static com.odysseusinc.athena.util.DownloadBundleStatus.PENDING;
 
 /**
  * Durable queue state for CPU-heavy bundle packaging.
@@ -35,7 +30,6 @@ public class BundleGenerationQueueService {
     private static final int MAX_FAILURE_LENGTH = 1000;
 
     private final DownloadBundleRepository repository;
-    private final JdbcTemplate jdbcTemplate;
 
     @Value("${bundle.worker.max-attempts:3}")
     private int maxAttempts;
@@ -43,36 +37,30 @@ public class BundleGenerationQueueService {
     @Value("${bundle.worker.stale-after:PT5M}")
     private Duration staleAfter;
 
-    @Autowired
-    public BundleGenerationQueueService(
-            DownloadBundleRepository repository,
-            @Qualifier("dataSourceAthenaDB") DataSource dataSource) {
+    @Value("${bundle.queue.max-outstanding-per-user:3}")
+    private int maxOutstandingPerUser;
 
-        this(repository, new JdbcTemplate(dataSource));
+    public BundleGenerationQueueService(DownloadBundleRepository repository) {
+        this.repository = repository;
     }
 
-    BundleGenerationQueueService(
-            DownloadBundleRepository repository,
-            JdbcTemplate jdbcTemplate) {
-
-        this.repository = repository;
-        this.jdbcTemplate = jdbcTemplate;
+    /** Hold the owner's row lock until the caller commits its new PENDING bundle. */
+    @Transactional(transactionManager = "athenaTransactionManager", propagation = Propagation.MANDATORY)
+    public void reserveSlot(long ownerId) {
+        repository.lockOwner(ownerId);
+        if (repository.countOutstanding(ownerId) >= maxOutstandingPerUser) {
+            throw new BundleQueueFullException(maxOutstandingPerUser);
+        }
     }
 
     @Transactional(transactionManager = "athenaTransactionManager")
-    public void enqueue(long bundleId) {
-
-        DownloadBundle bundle = get(bundleId);
-        if (bundle.getStatus() == GENERATING) {
-            return;
+    public void restoreArchived(long bundleId, long ownerId) {
+        repository.lockOwner(ownerId);
+        if (repository.restoreArchived(bundleId, ownerId) == 1
+                && repository.countOutstanding(ownerId) > maxOutstandingPerUser) {
+            // Rolling back also restores the original archived state.
+            throw new BundleQueueFullException(maxOutstandingPerUser);
         }
-        bundle.setStatus(PENDING);
-        bundle.setGenerationStartedAt(null);
-        bundle.setGenerationHeartbeatAt(null);
-        bundle.setGenerationWorker(null);
-        bundle.setGenerationFailure(null);
-        bundle.setGenerationAttempts(0);
-        repository.save(bundle);
     }
 
     @Transactional(transactionManager = "athenaTransactionManager")
@@ -83,17 +71,6 @@ public class BundleGenerationQueueService {
         }
 
         return repository.findNextPendingForUpdate().map(bundle -> claim(bundle, workerId));
-    }
-
-    @Transactional(transactionManager = "athenaTransactionManager")
-    public Optional<Claim> claim(long bundleId, String workerId) {
-
-        if (!acquireClaimLock()) {
-            return Optional.empty();
-        }
-
-        return repository.findPendingByIdForUpdate(bundleId)
-                .map(bundle -> claim(bundle, workerId));
     }
 
     @Transactional(transactionManager = "athenaTransactionManager", propagation = Propagation.REQUIRES_NEW)
@@ -128,16 +105,9 @@ public class BundleGenerationQueueService {
         return failed + requeued;
     }
 
-    private DownloadBundle get(long bundleId) {
-
-        return repository.findById(bundleId)
-                .orElseThrow(() -> new NotExistException(
-                        "Cannot find bundle with id =" + bundleId, DownloadBundle.class));
-    }
-
     private boolean acquireClaimLock() {
 
-        jdbcTemplate.queryForList("SELECT pg_advisory_xact_lock(?)", CLAIM_LOCK_ID);
+        repository.lockClaims(CLAIM_LOCK_ID);
         return !repository.existsByStatus(GENERATING);
     }
 
@@ -151,6 +121,7 @@ public class BundleGenerationQueueService {
         bundle.setGenerationAttempts(bundle.getGenerationAttempts() + 1);
         bundle.setGenerationFailure(null);
         repository.save(bundle);
+        repository.recordClaim(bundle.getUserId());
         return new Claim(bundle.getId(), workerId);
     }
 

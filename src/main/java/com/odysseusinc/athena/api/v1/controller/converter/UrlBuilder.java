@@ -24,6 +24,7 @@ package com.odysseusinc.athena.api.v1.controller.converter;
 
 import static java.lang.String.format;
 
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -35,6 +36,10 @@ public class UrlBuilder {
     public String downloadVocabulariesLink(String uuid) {
 
         return athenaUrl + "/api/v1/vocabularies/zip/" + uuid;
+    }
+
+    public String downloadVocabulariesLink(String uuid, UUID key) {
+        return downloadVocabulariesLink(uuid) + "?access=" + key;
     }
 
     public String acceptLicenseRequestLink(Long id, Boolean accept, String uuid) {

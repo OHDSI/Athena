@@ -1,8 +1,11 @@
 package com.odysseusinc.athena.glue;
 
+import com.odysseusinc.athena.exceptions.BundleQueueFullException;
+import com.odysseusinc.athena.exceptions.ValidationException;
 import com.odysseusinc.athena.model.athena.DownloadBundle;
 import com.odysseusinc.athena.model.security.AthenaUser;
 import com.odysseusinc.athena.repositories.v5history.VocabularyReleaseVersionRepository;
+import com.odysseusinc.athena.service.DownloadBundleService;
 import com.odysseusinc.athena.service.VocabularyReleaseVersionService;
 import com.odysseusinc.athena.service.VocabularyService;
 import com.odysseusinc.athena.service.VocabularyServiceV5;
@@ -24,6 +27,7 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream;
 import org.apache.commons.dbutils.QueryRunner;
 import org.apache.commons.dbutils.handlers.BeanListHandler;
 import org.opentest4j.AssertionFailedError;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -48,9 +52,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Callable;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Slf4j
 public class VocabularyBundleSteps {
@@ -65,6 +76,18 @@ public class VocabularyBundleSteps {
     @Value("${csv.separator:;}")
     @Getter
     protected String separator;
+
+    @Autowired
+    @Qualifier("dataSourceAthenaDB")
+    private DataSource athenaDataSource;
+
+    @Autowired
+    private DownloadBundleService downloadBundleService;
+
+    private DownloadBundle first;
+    private DownloadBundle second;
+    private DownloadBundle third;
+    private DownloadBundle otherOwnerBundle;
 
     @Autowired
     private World world;
@@ -125,6 +148,61 @@ public class VocabularyBundleSteps {
         }
     }
 
+    @When("one owner fills their bundle queue and another owner requests a bundle")
+    public void queueTwoOwners() throws Exception {
+        AthenaUser owner = createQueueUser();
+        AthenaUser other = createQueueUser();
+        first = queueSmallBundle(owner, "first");
+        second = queueSmallBundle(owner, "second");
+
+        // Two independent transactions compete for the owner's last slot.
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var start = new CountDownLatch(1);
+            Callable<Optional<DownloadBundle>> submit = () -> {
+                start.await();
+                try {
+                    return Optional.of(queueSmallBundle(owner, "third"));
+                } catch (BundleQueueFullException full) {
+                    return Optional.empty();
+                }
+            };
+            var one = executor.submit(submit);
+            var two = executor.submit(submit);
+            start.countDown();
+            var accepted = Stream.of(one.get(), two.get()).flatMap(Optional::stream).toList();
+            assertEquals(1, accepted.size());
+            third = accepted.getFirst();
+        }
+        otherOwnerBundle = queueSmallBundle(other, "other owner");
+    }
+
+    @Then("the second owner receives a populated ZIP before the first owner's backlog completes")
+    public void verifyFairGenerationOrder() throws IOException {
+        BundleGenerationQueueService.Claim active = claimExpected(first);
+        assertThrows(ValidationException.class, () -> downloadBundleService.archive(first.getId()));
+        assertThrows(BundleQueueFullException.class,
+                () -> queueSmallBundle(new AthenaUser(first.getUserId()), "over limit"));
+        assertTrue(bundleGenerationQueueService.claimNext("another-worker").isEmpty());
+        bundleGenerationService.generateBundle(active.bundleId(), active.workerId());
+        List<FileInfo> archive = generateAndDownload(otherOwnerBundle);
+        assertTrue(archive.stream().anyMatch(file -> file.getName().equals("CONCEPT") && file.getRows() > 0));
+        generateAndDownload(second);
+        generateAndDownload(third);
+    }
+
+    private AthenaUser createQueueUser() {
+        String email = UUID.randomUUID() + "@example.invalid";
+        Long id = new JdbcTemplate(athenaDataSource).queryForObject("""
+                INSERT INTO users (id, login, email) VALUES (nextval('users_seq'), ?, ?) RETURNING id
+                """, Long.class, email, email);
+        return new AthenaUser(id);
+    }
+
+    private DownloadBundle queueSmallBundle(AthenaUser owner, String name) {
+        return vocabularyService.saveBundle(name, List.of(8), owner, CDMVersion.V5,
+                vocabularyServiceV5.getReleaseVocabularyVersionId(), false, null);
+    }
+
     @When("user generates a bundle for current version")
     public void bundleForCurrent() {
         String bundleName = String.format("%s-%s", "Bundle", "current");
@@ -132,14 +210,14 @@ public class VocabularyBundleSteps {
         DownloadBundle bundle = vocabularyService.saveBundle(
                 bundleName, TEST_VOCABULARIES,
                 MOCK_USER, CDMVersion.V5, currentVersion, false, null);
-        world.setCursor(() -> generateAndDownload(bundle, MOCK_USER));
+        world.setCursor(() -> generateAndDownload(bundle));
     }
 
     @When("user copy {string} bundle with {string} and generate it")
     public void copyAndGenerate(String idRef, String name) {
         Long id = Long.valueOf(world.ref(idRef));
         DownloadBundle bundle = vocabularyService.copyBundle(id, name, MOCK_USER);
-        world.setCursor(() -> generateAndDownload(bundle, MOCK_USER));
+        world.setCursor(() -> generateAndDownload(bundle));
     }
 
     @When("user generates a {int} version bundle")
@@ -148,7 +226,7 @@ public class VocabularyBundleSteps {
         DownloadBundle bundle = vocabularyService.saveBundle(
                 bundleName, TEST_VOCABULARIES,
                 MOCK_USER, CDMVersion.V5, version, false, null);
-        world.setCursor(() -> generateAndDownload(bundle, MOCK_USER));
+        world.setCursor(() -> generateAndDownload(bundle));
     }
 
     @When("user compare with a {int} version bundle")
@@ -158,7 +236,7 @@ public class VocabularyBundleSteps {
                 bundleName, TEST_VOCABULARIES,
                 MOCK_USER, CDMVersion.V5, version, false, null);
         List<FileInfo> fileInfos1 = (List<FileInfo>) world.getCursor();
-        List<FileInfo> fileInfos2 = generateAndDownload(bundle, MOCK_USER);
+        List<FileInfo> fileInfos2 = generateAndDownload(bundle);
         world.setCursor(() -> compareFiles(fileInfos1, fileInfos2));
 
     }
@@ -170,7 +248,7 @@ public class VocabularyBundleSteps {
         DownloadBundle bundle = vocabularyService.saveBundle(
                 bundleName, TEST_VOCABULARIES,
                 MOCK_USER, CDMVersion.V5, version, true, deltaVersion);
-        world.setCursor(() -> generateAndDownload(bundle, MOCK_USER));
+        world.setCursor(() -> generateAndDownload(bundle));
     }
 
     @When("user get vocabulary release version")
@@ -265,11 +343,16 @@ public class VocabularyBundleSteps {
         }
     }
 
-    private List<FileInfo> generateAndDownload(DownloadBundle bundle, AthenaUser user) throws IOException {
-        vocabularyService.generateBundle(bundle, user);
+    private BundleGenerationQueueService.Claim claimExpected(DownloadBundle bundle) {
         BundleGenerationQueueService.Claim claim = bundleGenerationQueueService
-                .claim(bundle.getId(), "cucumber")
+                .claimNext("cucumber")
                 .orElseThrow(() -> new IllegalStateException("The test bundle was not queued"));
+        assertEquals(bundle.getId().longValue(), claim.bundleId());
+        return claim;
+    }
+
+    private List<FileInfo> generateAndDownload(DownloadBundle bundle) throws IOException {
+        BundleGenerationQueueService.Claim claim = claimExpected(bundle);
         bundleGenerationService.generateBundle(claim.bundleId(), claim.workerId());
         return downloadBundle(bundle);
     }

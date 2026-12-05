@@ -88,7 +88,8 @@ public class ConceptServiceImpl implements ConceptService {
     private String csvFileName;
 
     private LoadingCache<RelationGraphParameter, List<ConceptAncestorRelationV5>> graphCache = CacheBuilder.newBuilder()
-            .maximumSize(1000)
+            .maximumWeight(100_000)
+            .weigher((RelationGraphParameter key, List<ConceptAncestorRelationV5> rows) -> Math.max(100, rows.size()))
             .expireAfterWrite(2, TimeUnit.HOURS)
             .build(
                     new CacheLoader<RelationGraphParameter, List<ConceptAncestorRelationV5>>() {

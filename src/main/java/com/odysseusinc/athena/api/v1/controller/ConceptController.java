@@ -99,6 +99,9 @@ public class ConceptController {
             @PathVariable Long id, @RequestParam(name = "depth", defaultValue = "10") Integer depth,
             @RequestParam(name = "zoomLevel", defaultValue = "4") Integer zoomLevel) throws ExecutionException {
 
+        if (depth < 1 || depth > 10) {
+            return ResponseEntity.badRequest().build();
+        }
         List<ConceptAncestorRelationV5> relations = conceptService.getRelations(id, depth);
         ConceptAncestorRelationsDTO dto = getRelationshipGraph(zoomLevel, id, conversionService, relations).build();
         return new ResponseEntity<>(dto, OK);

@@ -33,6 +33,10 @@ and is included here as the `ui` submodule, built from source during packaging.
 
 ### Build and run
 
+Set `SALT` before starting Athena. For local development, generate a signing secret once
+with `openssl rand -base64 32` and store it in your local secret configuration. Reuse it
+across restarts and across replicas that must accept the same tokens.
+
 ```bash
 # Full build: compiles the UI submodule and packages it into the jar
 git submodule update --init
@@ -59,17 +63,43 @@ Profiles live in `properties/{dev,qa,prod,test}/`; the selected one is copied in
 build time. `dev` is the default. The settings worth knowing are the four datasources
 (`spring.datasource-db`, `-v4`, `-v5`, `-v5-history`), `athena.solrServerUrl`, and the public Athena URL.
 
-`dev` and `test` are self-contained and need nothing extra. The `qa` and `prod` profiles carry
-no addresses, credentials or key material of their own — every such value is written as
-`${VAR:}` and has to come from the environment:
+Every packaged profile requires a signing secret at runtime. Integration tests supply their own
+temporary secret. QA and production also support the following environment settings.
 
 | Variable | Purpose |
 |---|---|
 | `SALT` | Signing secret for issued tokens. At least 32 bytes; startup fails otherwise. |
+| `ATHENA_S2S_MAX_BODY_BYTES` | Maximum signed request body size on `/api/s2s/**`, in bytes. Defaults to 1 MiB (1048576). Oversized bodies receive HTTP 413, including chunked requests. |
 | `ATHENA_TOKEN_SECRET` | Shared secret for the API token header. |
 | `ATHENA_URL` | Public base URL for links in account emails. |
 | `ATHENA_V5_HISTORY_DB_PASSWORD` | Password for the `-v5-history` datasource. |
 | `ATHENA_SOLR_URL` | Solr base URL. Defaults to `http://localhost:8984/solr`. |
+
+### Signing server-to-server requests
+
+Deploy updated signers together with the Athena server. Every request to `/api/s2s/**`
+uses the configured client's signature algorithm and key. Earlier concatenated-field signatures
+are rejected. Browser sessions and emailed download links use separate authentication.
+
+Sign these fields in order. Prefix **each** field (including empty ones) with its byte length
+as a four-byte unsigned big-endian integer. Encode text fields as UTF-8.
+
+1. Literal `Athena-S2S-v2`
+2. `X-Athena-Client-Id`
+3. HTTP method in uppercase
+4. Raw request URI path as received by Athena
+5. Raw query string without the leading question mark, or empty
+6. `X-Athena-Nonce`, an ISO-8601 UTC timestamp
+7. `X-Athena-Request-Id`, a fresh canonical lowercase UUID for each request
+8. Entire `X-Athena-Auth` header including the `Bearer ` prefix
+9. Entire `Content-Type` header (including parameters), or empty if absent
+10. Exact body bytes, or zero bytes if absent
+
+Base64-encode the signature into `X-Athena-Hmac`. Keep the request URI, query, headers and body
+identical to the signed values through any proxy. Within the timestamp tolerance (one minute
+by default), Athena admits each signed request ID once per client across all replicas. A repeated
+request returns HTTP 403. After a network timeout, check the operation's outcome before signing a
+new mutation.
 
 ### Account sign-in
 
@@ -90,8 +120,7 @@ requesting another email preserves the first link and its original expiry.
 | `athena.auth.limits.reminders-per-ip` | 30 |
 | `athena.auth.limits.resets-per-ip` | 60 |
 
-Set the same positive values on each replica. Email limits use the same case folding as
-sign-in. IP limits use the servlet's resolved client address. With forwarded headers enabled,
+Set the same positive values on each replica. Each per-email limit applies to a (resolved client IP, case-folded email) pair. IP limits use the servlet's resolved client address. With forwarded headers enabled,
 restrict backend access to the trusted ingress and configure it to overwrite incoming
 forwarding headers with the verified client address.
 

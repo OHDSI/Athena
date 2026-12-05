@@ -105,9 +105,7 @@ public class AbstractVocabularyController {
     @Operation(summary = "Regenerate an archived bundle's vocabulary set from the current release.")
     @PostMapping("/restore/{id}/current")
     public DownloadBundleDTO regenerateFromCurrentVersion(@PathVariable("id") Long bundleId) {
-        AthenaUser user = userService.getCurrentUser();
         DownloadBundle bundle = vocabularyService.regenerateDownloadBundleFromCurrentVersion(bundleId);
-        vocabularyService.generateBundle(bundle, user);
         return conversionService.convert(bundle, DownloadBundleDTO.class);
     }
 
@@ -141,7 +139,6 @@ public class AbstractVocabularyController {
                 bundleName, idV4s, user, V5,
                 vocabularyVersion, delta, deltaVersion
         );
-        vocabularyService.generateBundle(bundle, user);
         return conversionService.convert(bundle, DownloadBundleDTO.class);
     }
 
@@ -150,7 +147,6 @@ public class AbstractVocabularyController {
     public DownloadBundleDTO copyAndUpdate(@RequestParam("id") Long bundleId, @RequestParam("name") String bundleName) throws PermissionDeniedException {
         AthenaUser user = userService.getCurrentUser();
         DownloadBundle bundle = vocabularyService.copyBundle(bundleId, bundleName, user);
-        vocabularyService.generateBundle(bundle, user);
         return conversionService.convert(bundle, DownloadBundleDTO.class);
     }
 

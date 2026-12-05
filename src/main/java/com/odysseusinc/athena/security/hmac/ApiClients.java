@@ -61,6 +61,16 @@ public class ApiClients {
      */
     private Duration timeTolerance = Duration.ofMinutes(1);
 
+    /** Maximum signed request body size in bytes. Allow one extra byte to detect overflow. */
+    private int maxSignedBodyBytes = 1024 * 1024;
+
+    public void setMaxSignedBodyBytes(int limit) {
+        if (limit < 0 || limit == Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("api.max-signed-body-bytes must be between 0 and 2147483646");
+        }
+        maxSignedBodyBytes = limit;
+    }
+
     /**
      * Enables the local troubleshooting aids, which write key material to the application log:
      * a correct signature whenever one is rejected, and a generated keypair for a client whose
@@ -117,7 +127,7 @@ public class ApiClients {
         log.info("Initialized with {} clients and time tolerance {}", clients.size(), timeTolerance.toString());
     }
 
-    public BiFunction<List<byte[]>, String, Boolean> getSignatureVerifier(String clientId) {
+    public BiFunction<List<byte[]>, byte[], Boolean> getSignatureVerifier(String clientId) {
         ApiClient client = Optional.ofNullable(clients.get(clientId)).orElseThrow(() -> new AuthenticationCredentialsNotFoundException(clientId));
         String publicKey = client.getPublicKey();
         if (publicKey == null || publicKey.isBlank()) {
@@ -137,14 +147,14 @@ public class ApiClients {
                     for (byte[] factor : factors) {
                         sgn.update(factor);
                     }
-                    boolean result = sgn.verify(BASE64DECODER.decode(signature));
+                    boolean result = sgn.verify(signature);
                     if (!result) {
-                        log.info("Incorrect signature [" + signature + "]");
+                        log.debug("Incorrect S2S signature");
                         logValidSignatureIfRequired(client, factors);
                     }
                     return result;
                 } catch (SignatureException e) {
-                    log.info("Invalid signature [" + signature + "], error ", e);
+                    log.debug("Invalid S2S signature encoding", e);
                     logValidSignatureIfRequired(client, factors);
                     return false;
                 }

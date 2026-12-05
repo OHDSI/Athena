@@ -97,8 +97,8 @@ public class UserControllerRegistrationTest {
 
     @Test public void storesBcryptWithProfileAndConfirmsOnce() throws Exception {
         String email = "signup@example.org";
-        register(payload(email)).andExpect(status().isOk()).andExpect(jsonPath("$.errorCode").value(0))
-                .andExpect(jsonPath("$.result").isEmpty());
+        String acknowledgement = register(payload(email)).andExpect(status().isOk()).andExpect(jsonPath("$.errorCode").value(0))
+                .andExpect(jsonPath("$.result").isEmpty()).andReturn().getResponse().getContentAsString();
         var row = db.sql("""
                 SELECT d.password, d.confirmation_token_hash FROM users_data d
                 JOIN users u ON u.id = d.athena_user_id
@@ -116,12 +116,13 @@ public class UserControllerRegistrationTest {
                 .andExpect(redirectedUrl("/auth/confirm-email#token=" + token));
         confirm(token).andExpect(status().isOk());
         confirm(token).andExpect(status().isBadRequest());
-        register(payload("SIGNUP@example.org")).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.validatorErrors.email").isString());
+        register(payload("SIGNUP@example.org")).andExpect(status().isOk()).andExpect(content().string(acknowledgement));
+        assertEquals(1L, (long) db.sql("SELECT count(*) FROM users_data WHERE lower(email) = ?")
+                .param(email).query(Long.class).single());
     }
 
     @Test public void reportsFieldErrorsWithoutClaimingExistingUsers() throws Exception {
-        register(payload("admin@ADMIN.ru")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value(5));
+        register(payload("admin@ADMIN.ru")).andExpect(status().isOk()).andExpect(jsonPath("$.errorCode").value(0));
         register("{}").andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value(3))
                 .andExpect(jsonPath("$.validatorErrors.password").isString());
         register(payload("invalid@example.org").replace("Known-password-47!", "é".repeat(37)))
@@ -156,7 +157,9 @@ public class UserControllerRegistrationTest {
                 .param("email", email).update();
         confirm(oldToken).andExpect(status().isBadRequest());
         reset(mail);
-        register(payload(email).replace("Known-password-47!", "Different-password-73!")).andExpect(status().isBadRequest());
+        register(payload(email).replace("Known-password-47!", "Different-password-73!")).andExpect(status().isOk());
+        context.getBean(AccountEmailQueue.class).deliverPending();
+        verifyNoInteractions(mail);
         register(payload(email)).andExpect(status().isOk());
         confirm(emailedToken(email)).andExpect(status().isOk());
     }
