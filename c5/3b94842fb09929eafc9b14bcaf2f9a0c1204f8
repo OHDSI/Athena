@@ -1,0 +1,69 @@
+src/main/java/com/odysseusinc/athena/service/impl/ConceptServiceImpl.java
+  s_b6d9fec0e66f77::t_6011658599de11 91-92
+src/test/java/com/odysseusinc/athena/api/v1/controller/ConceptGraphDepthTest.java
+  s_b6d9fec0e66f77::t_6cc4f9193c5ac0 1-25
+src/main/java/com/odysseusinc/athena/controllers/UserTokenController.java
+  s_b6d9fec0e66f77::t_6011658599de11 14-15
+src/main/resources/db/migration/athena/V20261204230100__s2s_used_requests.sql
+  s_b6d9fec0e66f77::t_c921084e0f11c9 1-8
+src/test/java/com/odysseusinc/athena/api/v1/controller/LocalLoginFlowTest.java
+  s_b6d9fec0e66f77::t_6cc4f9193c5ac0 84-85,91,96-97,110-111
+  s_c3aac454aa055e::t_1caf7fe489f731 102
+src/main/java/com/odysseusinc/athena/security/hmac/SignedRequestStore.java
+  s_b6d9fec0e66f77::t_c921084e0f11c9 1-38
+src/main/java/com/odysseusinc/athena/service/registration/RegistrationService.java
+  s_b6d9fec0e66f77::t_6011658599de11 58-71,80,88,95,114
+src/main/java/com/odysseusinc/athena/api/v1/controller/RegistrationController.java
+  s_b6d9fec0e66f77::t_6011658599de11 51-52
+README.md
+  s_b6d9fec0e66f77::t_c921084e0f11c9 72
+  s_b6d9fec0e66f77::t_6cc4f9193c5ac0 123
+  s_c3aac454aa055e::t_1caf7fe489f731 78-103
+src/main/java/com/odysseusinc/athena/api/v1/controller/ConceptController.java
+  s_b6d9fec0e66f77::t_c921084e0f11c9 102-104
+src/main/java/com/odysseusinc/athena/security/apitoken/ApiTokenAuthenticationFilter.java
+  s_b6d9fec0e66f77::t_c921084e0f11c9 46,51
+src/main/resources/db/migration/athena/V20261204230000__revoke_documented_api_token.sql
+  s_b6d9fec0e66f77::t_6011658599de11 1-3
+src/main/java/com/odysseusinc/athena/api/v1/controller/AccountRequestLimits.java
+  s_b6d9fec0e66f77::t_6011658599de11 60,66,71,83-84
+src/test/java/com/odysseusinc/athena/security/hmac/SignedRequestAdmissionTest.java
+  s_b6d9fec0e66f77::t_6cc4f9193c5ac0 1-152
+src/main/java/com/odysseusinc/athena/service/impl/AthenaCSVWriter.java
+  s_b6d9fec0e66f77::t_6011658599de11 48,51,134,145-153,162-164
+src/test/java/com/odysseusinc/athena/service/impl/CsvFormulaInjectionTest.java
+  s_b6d9fec0e66f77::t_6cc4f9193c5ac0 50,61,111-115
+  s_c3aac454aa055e::t_5f4f809e5764f1 116-117
+src/test/java/com/odysseusinc/athena/security/hmac/SignedBodyLimitTest.java
+  s_b6d9fec0e66f77::t_6cc4f9193c5ac0 25-27,38-39,53
+src/main/java/com/odysseusinc/athena/security/hmac/ApiClients.java
+  s_b6d9fec0e66f77::t_c921084e0f11c9 64
+src/test/java/com/odysseusinc/athena/api/v1/controller/UserControllerRegistrationTest.java
+  s_b6d9fec0e66f77::t_6cc4f9193c5ac0 100-101,119-121,125,160-162
+src/main/java/com/odysseusinc/athena/security/hmac/HmacVerifyingFilter.java
+  s_b6d9fec0e66f77::t_c921084e0f11c9 16,25-26,41-42,46-48,53-56,60,62-64,78-81,83-86,89-98,102,107-123,125-126,129-134,136-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c53b94842fb09929eafc9b14bcaf2f9a0c1204f8",
+  "prompts": {},
+  "sessions": {
+    "s_b6d9fec0e66f77": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    },
+    "s_c3aac454aa055e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
