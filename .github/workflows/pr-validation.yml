@@ -22,10 +22,10 @@ jobs:
     steps:
       - name: Check out
         # Deliberately without submodules: this job builds with -PskipUi and never reads ui/.
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: temurin
@@ -94,7 +94,7 @@ jobs:
 
       - name: Upload surefire reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: surefire-reports
           path: target/surefire-reports/
@@ -119,12 +119,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out with the UI submodule
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
           distribution: temurin
@@ -138,7 +138,7 @@ jobs:
         run: mvn -B -ntp package -DskipTests
 
       - name: Upload the jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: athena-jar
           path: target/*.jar
