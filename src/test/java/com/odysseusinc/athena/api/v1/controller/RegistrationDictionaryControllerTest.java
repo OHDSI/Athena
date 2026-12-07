@@ -107,4 +107,18 @@ public class RegistrationDictionaryControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result", hasSize(0)));
     }
+
+    @Test
+    public void malformedDictionaryInputsAreClientErrors() throws Exception {
+        String path = "/api/v1/users/countries";
+        mvc.perform(get(path).param("query", "")).andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("limit", "5")).andExpect(status().isBadRequest());
+        for (String bad : new String[]{"a\0b", "x".repeat(256), "line\nbreak"}) {
+            mvc.perform(get(path).param("query", bad).param("limit", "5")).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get(path).param("query", "").param("limit", "5").param("includeId", "US\0"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/users/provinces").param("query", "").param("limit", "5").param("countryId", "US\0"))
+                .andExpect(status().isBadRequest());
+    }
 }

@@ -22,7 +22,6 @@
 
 package com.odysseusinc.athena.service.security;
 
-import com.odysseusinc.athena.model.athena.RevokedToken;
 import com.odysseusinc.athena.repositories.athena.RevokedTokenRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -49,9 +48,7 @@ public class JPARevokedTokenStore implements RevokedTokenStore {
     @Override
     public void invalidate(String token) {
         if (token != null) {
-            RevokedToken expiredToken = new RevokedToken();
-            expiredToken.setToken(token);
-            repository.save(expiredToken);
+            repository.revokeIfAbsent(token);
         }
     }
 }

@@ -2,6 +2,11 @@
 <configuration>
 
     <include resource="org/springframework/boot/logging/logback/defaults.xml" />
+    <!-- Redact the rendered message and nested exception together. nopex prevents
+         Logback from appending an additional unfiltered stack trace. -->
+    <property name="JWT_PATTERN" value="(?&lt;![A-Za-z0-9_-])ey[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+"/>
+    <property name="CONSOLE_LOG_PATTERN" value="%replace(${CONSOLE_LOG_PATTERN}){'${JWT_PATTERN}', '[REDACTED]'}%nopex"/>
+    <property name="FILE_LOG_PATTERN" value="%replace(${FILE_LOG_PATTERN}){'${JWT_PATTERN}', '[REDACTED]'}%nopex"/>
     <property name="LOGS_DIR" value="${LOG_PATH:-${LOG_TEMP:-${java.io.tmpdir:-/tmp}}}"/>
     <include resource="org/springframework/boot/logging/logback/console-appender.xml" />
     <!--
@@ -17,7 +22,7 @@
     <appender name="SEARCH_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOGS_DIR}/queries.log</file>
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <Pattern>%d{dd-MM-yyyy HH:mm:ss.SSS} [%M] - %msg%n</Pattern>
+            <Pattern>%d{dd-MM-yyyy HH:mm:ss.SSS} [%M] - %replace(%msg%n%ex){'${JWT_PATTERN}', '[REDACTED]'}%nopex</Pattern>
         </encoder>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
             <fileNamePattern>${LOGS_DIR}/archived/queries_%d{MM-yyyy}.log</fileNamePattern>
@@ -32,7 +37,7 @@
         </filter>
         <file>${LOGS_DIR}/athena_errors.log</file>
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <Pattern>%d{dd-MM-yyyy HH:mm:ss.SSS} [%thread] %-5level %logger{36}.%M - %msg%n</Pattern>
+            <Pattern>%d{dd-MM-yyyy HH:mm:ss.SSS} [%thread] %-5level %logger{36}.%M - %replace(%msg%n%ex){'${JWT_PATTERN}', '[REDACTED]'}%nopex</Pattern>
         </encoder>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
             <fileNamePattern>${LOGS_DIR}/archived/athena_errors_%d{MM-yyyy}.log</fileNamePattern>

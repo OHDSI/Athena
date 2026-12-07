@@ -154,10 +154,10 @@ public class JwtTokenService {
 
         } catch (ParseException e) {
             // Covers a JWE or any other non-signed-JWT shape as well as plain garbage.
-            log.debug("Rejected an unparseable token: {}", e.getMessage());
+            log.debug("Rejected an unparseable token");
             return Optional.empty();
         } catch (JOSEException e) {
-            log.debug("Rejected a token that could not be verified: {}", e.getMessage());
+            log.debug("Rejected a token that could not be verified");
             return Optional.empty();
         }
     }

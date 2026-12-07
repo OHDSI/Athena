@@ -43,4 +43,17 @@ class AccountAdmissionTest {
                 .andExpect(status().isTooManyRequests()).andExpect(header().string("Retry-After", "30"));
         verifyNoInteractions(registration);
     }
+
+    @Test void rejectUnreadableOrUnsupportedBodiesBeforeEnqueueing() throws Exception {
+        var queue = mock(AccountEmailQueue.class);
+        var limits = mock(AccountRequestLimits.class);
+        var mvc = MockMvcBuilders.standaloneSetup(new LocalPasswordController(mock(PasswordRecoveryService.class), queue, limits))
+                .setControllerAdvice(new ExceptionHandlingController()).build();
+        String path = "/api/v1/users/remind-password";
+        mvc.perform(post(path).contentType("application/json").content("{"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorMessage").value("Malformed request"));
+        mvc.perform(post(path).contentType("text/plain").content("secret"))
+                .andExpect(status().isUnsupportedMediaType());
+        verifyNoInteractions(queue, limits);
+    }
 }
