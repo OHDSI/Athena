@@ -1,0 +1,35 @@
+src/test/java/com/odysseusinc/athena/api/v1/controller/AccountAdmissionTest.java
+  s_b6d9fec0e66f77::t_c5ca0ff43836be 46-58
+src/test/java/com/odysseusinc/athena/api/v1/controller/RegistrationDictionaryControllerTest.java
+  s_b6d9fec0e66f77::t_cf64d0eebc2ce9 110-123
+src/test/java/com/odysseusinc/athena/config/JwtLogRedactionTest.java
+  s_c3aac454aa055e::t_cc7f00800eed1d 1-47
+src/test/java/com/odysseusinc/athena/repositories/athena/ConcurrentLogoutTest.java
+  s_c3aac454aa055e::t_f6d48e93358786 1-49
+ui
+  s_b6d9fec0e66f77::t_84f891a5fec626 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d439508aaf5e3065e6b2bc4cf733ec925a2a122b",
+  "prompts": {},
+  "sessions": {
+    "s_b6d9fec0e66f77": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    },
+    "s_c3aac454aa055e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "konstjar <iaroshovets@ohdsi.org>"
+    }
+  }
+}
