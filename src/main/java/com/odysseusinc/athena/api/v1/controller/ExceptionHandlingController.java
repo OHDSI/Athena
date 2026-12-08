@@ -45,12 +45,18 @@ import java.io.IOException;
 import jakarta.mail.MessagingException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.converter.HttpMessageNotWritableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.mail.MailException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -205,6 +211,29 @@ public class ExceptionHandlingController {
         JsonResult result = new JsonResult<>(VALIDATION_ERROR);
         result.setErrorMessage("Invalid request parameters");
         return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
+    }
+
+    // Parser exception messages can echo submitted credentials or request bodies.
+    @ExceptionHandler({MissingServletRequestParameterException.class, HttpMessageNotReadableException.class,
+            InvalidParameterException.class, MultipartException.class})
+    public ResponseEntity<JsonResult> malformedRequest() {
+        return requestError(HttpStatus.BAD_REQUEST, "Malformed request");
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<JsonResult> unsupportedMediaType() {
+        return requestError(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported media type");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<JsonResult> uploadTooLarge() {
+        return requestError(HttpStatus.PAYLOAD_TOO_LARGE, "Upload too large");
+    }
+
+    private ResponseEntity<JsonResult> requestError(HttpStatus status, String message) {
+        JsonResult result = new JsonResult<>(VALIDATION_ERROR);
+        result.setErrorMessage(message);
+        return ResponseEntity.status(status).body(result);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)

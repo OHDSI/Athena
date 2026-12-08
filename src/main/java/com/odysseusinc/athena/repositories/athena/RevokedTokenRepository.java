@@ -24,10 +24,19 @@ package com.odysseusinc.athena.repositories.athena;
 
 import com.odysseusinc.athena.model.athena.RevokedToken;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
+import org.springframework.data.repository.query.Param;
 
 
 public interface RevokedTokenRepository extends CrudRepository<RevokedToken, Long> {
 
     Optional<RevokedToken> findByToken(String token);
+
+    // Multiple tabs may validate the same JWT before either logout commits.
+    @Modifying
+    @Query(value = "INSERT INTO revoked_tokens (token) VALUES (:token) ON CONFLICT (token) DO NOTHING",
+            nativeQuery = true)
+    void revokeIfAbsent(@Param("token") String token);
 }

@@ -32,6 +32,22 @@ public class RegistrationDictionaryController {
         return limit;
     }
 
+    private static String validatedQuery(String query) {
+        // The UI requests an empty first page and searches literal wildcard characters.
+        if (query.length() > 255 || query.codePoints().anyMatch(Character::isISOControl)) {
+            throw new ValidationException("Invalid location search.");
+        }
+        return query;
+    }
+
+    private static String validatedId(String id, boolean province) {
+        if (id != null && !id.matches("[0-9]{1,19}")
+                && !id.matches(province ? "[a-zA-Z]{2}-[a-zA-Z0-9]{1,3}" : "[a-zA-Z]{2}")) {
+            throw new ValidationException("Invalid location identifier.");
+        }
+        return id;
+    }
+
     @GetMapping("/professional-types")
     public ArachnePortalResponse<List<ProfessionalType>> professionalTypes() {
         return new ArachnePortalResponse<>(NO_ERROR, dictionaries.professionalTypes());
@@ -41,7 +57,8 @@ public class RegistrationDictionaryController {
     public ArachnePortalResponse<List<Location>> countries(
             @RequestParam("query") String query, @RequestParam("limit") int limit,
             @RequestParam(value = "includeId", required = false) String includeId) {
-        return new ArachnePortalResponse<>(NO_ERROR, dictionaries.countries(query, validatedLimit(limit), includeId));
+        return new ArachnePortalResponse<>(NO_ERROR, dictionaries.countries(
+                validatedQuery(query), validatedLimit(limit), validatedId(includeId, false)));
     }
 
     @GetMapping("/provinces")
@@ -49,6 +66,7 @@ public class RegistrationDictionaryController {
             @RequestParam("countryId") String countryId, @RequestParam("query") String query,
             @RequestParam("limit") int limit,
             @RequestParam(value = "includeId", required = false) String includeId) {
-        return new ArachnePortalResponse<>(NO_ERROR, dictionaries.provinces(countryId, query, validatedLimit(limit), includeId));
+        return new ArachnePortalResponse<>(NO_ERROR, dictionaries.provinces(
+                validatedId(countryId, false), validatedQuery(query), validatedLimit(limit), validatedId(includeId, true)));
     }
 }

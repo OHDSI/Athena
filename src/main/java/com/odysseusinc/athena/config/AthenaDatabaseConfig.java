@@ -54,6 +54,8 @@ public class AthenaDatabaseConfig extends HikariConfig {
 
     @Bean
     public HikariDataSource dataSourceAthenaDB() {
+        // PostgreSQL error details can contain the entire offending row, including JWTs.
+        addDataSourceProperty("logServerErrorDetail", "false");
         return new HikariDataSource(this);
     }
 
