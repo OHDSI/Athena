@@ -23,57 +23,87 @@
 
 package com.odysseusinc.athena.service.search;
 
-import com.google.common.cache.Cache;
-import com.google.common.cache.CacheBuilder;
-import com.google.common.collect.ImmutableMap;
 import com.odysseusinc.athena.api.v1.controller.dto.ConceptSearchDTO;
-import com.odysseusinc.athena.api.v1.controller.dto.ConceptSearchResultDTO;
 import com.odysseusinc.athena.exceptions.AthenaException;
 import com.odysseusinc.athena.service.SearchService;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.solr.client.solrj.SolrServerException;
+import com.odysseusinc.athena.service.VocabularyReleaseVersionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
 
-import java.io.IOException;
+import java.time.Duration;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
+import java.util.Objects;
 
 import static com.odysseusinc.athena.api.v1.controller.converter.ConceptSearchDTOToSolrQuery.DOMAIN_ID;
 
-@Configuration
+@Component
 public class SearchOverviewStatisticsLoader {
 
     private static final Logger log = LoggerFactory.getLogger(SearchOverviewStatisticsLoader.class);
+    private static final long REFRESH_NANOS = Duration.ofMinutes(10).toNanos();
 
-    private final Cache<String, Map<String, Long>> cache;
     private final SearchService searchService;
+    private final VocabularyReleaseVersionService versions;
+    private volatile Map<String, Long> counts;
+    private volatile Exception lastFailure;
+    private Integer release;
+    private long refreshedAt;
 
-    public SearchOverviewStatisticsLoader(SearchService searchService) {
+    public SearchOverviewStatisticsLoader(SearchService searchService, VocabularyReleaseVersionService versions) {
         this.searchService = searchService;
-        cache = CacheBuilder.newBuilder()
-                .expireAfterWrite(15, TimeUnit.MINUTES)
-                .build();
+        this.versions = versions;
     }
 
     public Map<String, Long> getDomainTermsStatistics() {
-        try {
-            return cache.get(DOMAIN_ID, () -> loadDomainTermsStatistics(DOMAIN_ID));
-        } catch (Exception ex) {
-            cache.invalidate(DOMAIN_ID);
-            throw new AthenaException("Cannot load terms count cache", ex);
+        Map<String, Long> snapshot = counts;
+        if (snapshot == null) {
+            // A request that beats the startup task shares its first load.
+            loadIfCold();
+            snapshot = counts;
+        }
+        if (snapshot == null) {
+            throw new AthenaException("Cannot load terms count cache", lastFailure);
+        }
+        return snapshot;
+    }
+
+    private synchronized void loadIfCold() {
+        // During a Solr outage, let the scheduler retry instead of queuing visitors.
+        if (counts == null && lastFailure == null) {
+            refresh();
         }
     }
 
-    private Map<String, Long> loadDomainTermsStatistics(String facetKey) throws IOException, SolrServerException {
-
-        log.debug("Refreshing terms count for the: {}", facetKey);
-        ConceptSearchDTO searchDTO = new ConceptSearchDTO();
-        searchDTO.setQuery(StringUtils.EMPTY);
-        ConceptSearchResultDTO search = searchService.search(searchDTO, false);
-        final Map<String, Map<String, Long>> facet = search.getFacets();
-        final Map<String, Long> domainData = facet.get(facetKey);
-        return ImmutableMap.copyOf(domainData);
+    // Runs immediately on startup. Existing readers never wait for a refresh.
+    @Scheduled(scheduler = "homepageScheduler", fixedDelayString = "PT1M")
+    public synchronized void refresh() {
+        try {
+            Integer current = release;
+            try {
+                current = versions.getCurrent();
+            } catch (RuntimeException ex) {
+                log.warn("Cannot check vocabulary release, using timed count refresh", ex);
+            }
+            if (counts != null && Objects.equals(current, release)
+                    && System.nanoTime() - refreshedAt < REFRESH_NANOS) {
+                return;
+            }
+            ConceptSearchDTO request = new ConceptSearchDTO();
+            request.setQuery("");
+            Map<String, Long> domains = searchService.search(request, false).getFacets().get(DOMAIN_ID);
+            if (domains == null || domains.isEmpty()) {
+                throw new IllegalStateException("No domain counts returned");
+            }
+            counts = Map.copyOf(domains);
+            lastFailure = null;
+            release = current;
+            refreshedAt = System.nanoTime();
+            log.info("Refreshed homepage counts for {} domains", counts.size());
+        } catch (Exception ex) {
+            lastFailure = ex;
+            log.warn("Could not refresh homepage counts. Will retry on the next poll", ex);
+        }
     }
 }
