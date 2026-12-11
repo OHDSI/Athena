@@ -32,6 +32,14 @@ public class AsyncConfiguration implements AsyncConfigurer {
         return fixedSizePool(1, "email-sender-");
     }
 
+    // A slow Solr request must never occupy the bundle lease or mail schedulers.
+    @Bean
+    public ThreadPoolTaskScheduler homepageScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setThreadNamePrefix("homepage-counts-");
+        return scheduler;
+    }
+
     @Bean
     public ThreadPoolTaskScheduler resetEmailScheduler() {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
