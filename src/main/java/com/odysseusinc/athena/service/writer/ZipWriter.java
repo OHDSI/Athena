@@ -42,7 +42,6 @@ import com.odysseusinc.athena.service.impl.AthenaCSVWriter;
 import com.odysseusinc.athena.service.saver.CSVSaver;
 import com.odysseusinc.athena.service.saver.v4.InvalidConceptCPT4V4Saver;
 import com.odysseusinc.athena.service.saver.v5.InvalidConceptCPT4V5Saver;
-import org.apache.commons.io.IOUtils;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -80,8 +79,24 @@ public class ZipWriter {
         }
         if (bundle.isCpt4()) {
             File filesStoreDir = V4_5 == bundle.getCdmVersion() ? new File(cpt4V4Files) : new File(cpt4V5Files);
-            updateCPT4Utility(bundle, filesStoreDir.getAbsolutePath());
-            addToZip(filesStoreDir, zos, filesStoreDir.getAbsolutePath());
+            // The installed helper is an immutable cache input. Patch a private copy only.
+            Path work = fileHelper.getFolder(bundle.getUuid());
+            Path jar = work.resolve("cpt4.jar");
+            try {
+                try (var source = Files.newInputStream(filesStoreDir.toPath().resolve("cpt4.jar"))) {
+                    Files.copy(source, jar, StandardCopyOption.REPLACE_EXISTING);
+                }
+                updateCPT4Utility(bundle, work.toString());
+                putEntry(zos, "cpt4.jar", jar);
+                try (var files = Files.list(filesStoreDir.toPath())) {
+                    addToZipByPath(files.filter(f -> !f.getFileName().toString().equals("cpt4.jar"))
+                            .map(f -> f.toAbsolutePath().toString()).toList(), zos, filesStoreDir.getAbsolutePath());
+                }
+            } finally {
+                Files.deleteIfExists(jar);
+                Files.deleteIfExists(work.resolve(cpt4V5DeprecatedSaver.fileName()));
+                fileHelper.deleteTempDirectory(bundle.getUuid());
+            }
         }
     }
 
@@ -107,7 +122,7 @@ public class ZipWriter {
                 LOGGER.debug("Adding extra archive entry [{}]", name);
                 ZipEntry zipEntry = new ZipEntry(name);
                 zip.putNextEntry(zipEntry);
-                IOUtils.copy(Files.newInputStream(Paths.get(filePath)), zip);
+                Files.copy(file.toPath(), zip);
                 zip.closeEntry();
             }
         }

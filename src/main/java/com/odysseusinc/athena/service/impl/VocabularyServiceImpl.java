@@ -216,7 +216,7 @@ public class VocabularyServiceImpl implements VocabularyService {
             }
         }
 
-        List<DownloadBundleDTO> dtos = converterUtils.convertList(history, DownloadBundleDTO.class);
+        List<DownloadBundleDTO> dtos = new ArrayList<>(converterUtils.convertList(history, DownloadBundleDTO.class));
         dtos.addAll(sharedDTOs);
         return dtos;
     }

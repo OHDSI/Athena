@@ -154,6 +154,8 @@ public class SearchServiceImpl implements SearchService {
                 List<SolrDocument> solrDocuments = solrResponse.getResults();
                 List<ConceptDTO> concepts = solrDocuments.stream()
                         .map(SolrDocumentToConceptDTO::convert)
+                        // CPT4 is visible in search but excluded from search CSVs, regardless of license.
+                        .filter(concept -> !"CPT4".equalsIgnoreCase(concept.getVocabulary()))
                         .collect(toList());
                 writeAll(csvWriter, concepts);
                 String nextCursorMark = solrResponse.getNextCursorMark();

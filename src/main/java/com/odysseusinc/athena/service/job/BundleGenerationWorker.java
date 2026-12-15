@@ -10,6 +10,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.lang.management.ManagementFactory;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 
 /** Polls the durable queue on a scheduler dedicated to bundle generation. */
@@ -21,6 +23,7 @@ public class BundleGenerationWorker {
     private final BundleGenerationQueueService queue;
     private final BundleGenerationService generator;
     private final String workerId;
+    private Instant nextWarmup = Instant.MIN;
 
     public BundleGenerationWorker(
             BundleGenerationQueueService queue,
@@ -55,7 +58,15 @@ public class BundleGenerationWorker {
             scheduler = "bundleWorkerScheduler")
     public void processNext() {
 
-        queue.claimNext(workerId).ifPresent(this::generate);
+        queue.claimNext(workerId).ifPresentOrElse(this::generate, () -> {
+            if (Instant.now().isAfter(nextWarmup)) {
+                try {
+                    generator.warmDefault();
+                } finally {
+                    nextWarmup = Instant.now().plus(Duration.ofMinutes(5));
+                }
+            }
+        });
     }
 
     private void generate(BundleGenerationQueueService.Claim claim) {

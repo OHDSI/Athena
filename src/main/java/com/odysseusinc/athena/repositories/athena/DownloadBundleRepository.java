@@ -80,6 +80,29 @@ public interface DownloadBundleRepository extends JpaRepository<DownloadBundle, 
     @Query(nativeQuery = true, value = "SELECT 1 FROM pg_advisory_xact_lock(:lockId)")
     int lockClaims(@Param("lockId") long lockId);
 
+    @Query(nativeQuery = true, value = """
+            SELECT EXISTS (SELECT 1 FROM bundle_warmup WHERE heartbeat >= :since)
+            """)
+    boolean warmupActive(@Param("since") Date since);
+
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            UPDATE bundle_warmup SET worker = :worker, heartbeat = now()
+            WHERE completed_key IS DISTINCT FROM :key
+            """)
+    int claimWarmup(@Param("worker") String worker, @Param("key") String key);
+
+    @Modifying
+    @Query(nativeQuery = true, value = "UPDATE bundle_warmup SET heartbeat = now() WHERE worker = :worker AND heartbeat >= :since")
+    int renewWarmup(@Param("worker") String worker, @Param("since") Date since);
+
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            UPDATE bundle_warmup SET worker = NULL, heartbeat = NULL,
+                completed_key = coalesce(:key, completed_key) WHERE worker = :worker
+            """)
+    int finishWarmup(@Param("worker") String worker, @Param("key") String key);
+
     @Modifying
     @Query(nativeQuery = true, value = """
             INSERT INTO bundle_queue_turn (user_id, last_claim)
@@ -120,7 +143,7 @@ public interface DownloadBundleRepository extends JpaRepository<DownloadBundle, 
     @Modifying
     @Query(nativeQuery = true, value = """
             UPDATE download_bundle
-            SET status = 'READY',
+            SET status = 'READY', cpt4 = :cpt4,
                 generation_heartbeat_at = :finishedAt,
                 generation_worker = NULL,
                 generation_failure = NULL
@@ -128,7 +151,7 @@ public interface DownloadBundleRepository extends JpaRepository<DownloadBundle, 
               AND status = 'GENERATING'
               AND generation_worker = :workerId
             """)
-    int markReadyGenerating(@Param("bundleId") long bundleId,
+    int markReadyGenerating(@Param("bundleId") long bundleId, @Param("cpt4") boolean cpt4,
                             @Param("workerId") String workerId,
                             @Param("finishedAt") Date finishedAt);
 

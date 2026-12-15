@@ -24,7 +24,6 @@ package com.odysseusinc.athena.service.saver;
 
 import com.odysseusinc.athena.exceptions.IORuntimeException;
 import com.odysseusinc.athena.model.athena.DownloadBundle;
-import com.odysseusinc.athena.model.athena.SavedFile;
 import com.odysseusinc.athena.service.impl.AthenaCSVWriter;
 import com.odysseusinc.athena.service.saver.statment.Placeholders;
 import com.odysseusinc.athena.service.saver.statment.PreparedStatementCreator;
@@ -108,11 +107,6 @@ public abstract class CSVSaver extends Saver implements ISaver {
         } catch (Exception ex) {
             throw new IORuntimeException("", ex);
         }
-
-        SavedFile savedFile = new SavedFile();
-        savedFile.setRealName(fileName);
-        savedFile.setDownloadBundle(bundle);
-        bundleService.save(savedFile);
     }
 
     public <T> void writeContent(DownloadBundle bundle, AthenaCSVWriter csvWriter, List<T> ids) throws Exception {
