@@ -29,6 +29,8 @@ import java.util.zip.ZipOutputStream;
 
 public interface ISaver {
 
+    String fileName();
+
     boolean containCpt4(List ids);
 
     <T> void save(ZipOutputStream zos, DownloadBundle bundle, List<T> ids);

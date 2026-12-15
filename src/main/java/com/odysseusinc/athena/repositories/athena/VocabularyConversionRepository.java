@@ -59,6 +59,12 @@ public interface VocabularyConversionRepository extends JpaRepository<Vocabulary
 
     List<VocabularyConversion> findByOmopReqIsNotNull();
 
+    @Query(nativeQuery = true, value = """
+            SELECT vocabulary_id_v4 FROM vocabulary_conversion
+            WHERE omop_req IS NOT NULL OR click_default IS NOT NULL ORDER BY vocabulary_id_v4
+            """)
+    List<Integer> defaultBundleIds();
+
     List<VocabularyConversion> findByLatestUpdateIsNotNull();
 
     @Query(nativeQuery = true,

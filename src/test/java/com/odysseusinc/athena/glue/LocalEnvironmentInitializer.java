@@ -1,11 +1,10 @@
 package com.odysseusinc.athena.glue;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.support.DefaultSingletonBeanRegistry;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;
-import org.springframework.context.ApplicationListener;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.core.env.MapPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.output.OutputFrame;
@@ -26,17 +25,33 @@ import static org.testcontainers.containers.PostgreSQLContainer.IMAGE;
 @Slf4j
 public class LocalEnvironmentInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 
-    private static final DockerImageName POSTGRES_IMAGE = DockerImageName.parse(IMAGE).withTag("16.2");
+    private static final DockerImageName POSTGRES_IMAGE = DockerImageName.parse(IMAGE).withTag(
+            System.getProperty("athena.test.postgres.tag", "16.2"));
 
-    private static final Map<String, PostgreSQLContainer<?>> containers = ImmutableMap.of(
-            "athena_db", createPostgreSQLContainer("athena_db"),
-            "athena_cdm_v4_5", createPostgreSQLContainer("athena_cdm_v4_5"),
-            "athena_cdm_v5", createPostgreSQLContainer("athena_cdm_v5"),
-            "athena_cdm_v5_history", createPostgreSQLContainer("athena_cdm_v5_history")
-    );
+    private static final Map<String, PostgreSQLContainer<?>> shared = createContainers();
+
+    private static Map<String, PostgreSQLContainer<?>> createContainers() {
+        return ImmutableMap.of(
+                "athena_db", createPostgreSQLContainer("athena_db"),
+                "athena_cdm_v4_5", createPostgreSQLContainer("athena_cdm_v4_5"),
+                "athena_cdm_v5", createPostgreSQLContainer("athena_cdm_v5"),
+                "athena_cdm_v5_history", createPostgreSQLContainer("athena_cdm_v5_history"));
+    }
+
+    /** For tests that replace the active release or change licence requirements. */
+    public static class Isolated extends LocalEnvironmentInitializer {
+        @Override
+        public void initialize(ConfigurableApplicationContext context) {
+            initialize(context, createContainers());
+        }
+    }
 
     @Override
     public void initialize(ConfigurableApplicationContext context) {
+        initialize(context, shared);
+    }
+
+    protected void initialize(ConfigurableApplicationContext context, Map<String, PostgreSQLContainer<?>> containers) {
         TestPropertyValues.of("SALT=" + UUID.randomUUID()).applyTo(context);
         containers.forEach((name, container) -> {
             if (name.equals("athena_cdm_v5_history")) {
@@ -63,13 +78,15 @@ public class LocalEnvironmentInitializer implements ApplicationContextInitialize
                 .put("spring.datasource-v5-history.password", containers.get("athena_cdm_v5_history").getPassword())
                 .build();
 
-        properties.forEach((key, value) -> log.info("Configuration - {}: {}", key, value));
-
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("testcontainers", properties));
 
-        ApplicationListener<ContextClosedEvent> onClose =
-                event -> containers.values().forEach(container -> container.stop());
-        context.addApplicationListener(onClose);
+        // ContextClosedEvent fires before scheduled jobs and connection pools stop.
+        // Register first so the databases are disposed after those beans, in reverse order.
+        context.addBeanFactoryPostProcessor(factory -> {
+            var registry = (DefaultSingletonBeanRegistry) factory;
+            registry.registerDisposableBean("athenaTestDatabases",
+                    () -> containers.values().forEach(PostgreSQLContainer::stop));
+        });
     }
 
     private void processLog(OutputFrame frame) {

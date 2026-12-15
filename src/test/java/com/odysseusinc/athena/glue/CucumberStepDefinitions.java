@@ -9,7 +9,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-@ContextConfiguration(initializers = LocalEnvironmentInitializer.class)
+@ContextConfiguration(initializers = LocalEnvironmentInitializer.Isolated.class)
 @DirtiesContext
 @CucumberContextConfiguration
 @ExtendWith(SpringExtension.class)

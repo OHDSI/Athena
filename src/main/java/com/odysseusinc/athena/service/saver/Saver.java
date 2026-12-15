@@ -1,6 +1,5 @@
 package com.odysseusinc.athena.service.saver;
 
-import com.odysseusinc.athena.service.DownloadBundleService;
 import com.odysseusinc.athena.service.writer.FileHelper;
 import com.odysseusinc.athena.util.CDMVersion;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,8 +10,6 @@ import java.util.Collections;
 import java.util.List;
 
 public abstract class Saver {
-    @Autowired
-    protected DownloadBundleService bundleService;
     @Autowired
     @Qualifier("dataSourceAthenaV5")
     protected DataSource v5DataSource;

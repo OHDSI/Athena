@@ -149,6 +149,11 @@ The suite starts PostgreSQL and Solr 10.1.0 through Testcontainers. Tests must l
 
 ---
 
+## Vocabulary downloads
+
+See [ZIP reuse and default bundle generation](wiki/bundle-cache.md) for the seven-day
+cache, release handling, worker configuration and rollback instructions.
+
 ## Search behaviour
 
 How a query string is interpreted. The authoritative implementation is
