@@ -3,6 +3,7 @@ package com.odysseusinc.athena.service.job;
 import com.odysseusinc.athena.exceptions.BundleQueueFullException;
 import com.odysseusinc.athena.model.athena.DownloadBundle;
 import com.odysseusinc.athena.repositories.athena.DownloadBundleRepository;
+import com.odysseusinc.athena.repositories.athena.SavedFileRepository;
 import com.odysseusinc.athena.util.DownloadBundleStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,12 +28,15 @@ class BundleGenerationQueueServiceTest {
     @Mock
     private DownloadBundleRepository repository;
 
+    @Mock
+    private SavedFileRepository files;
+
     private BundleGenerationQueueService queue;
 
     @BeforeEach
     void setUp() {
 
-        queue = new BundleGenerationQueueService(repository);
+        queue = new BundleGenerationQueueService(repository, files);
         ReflectionTestUtils.setField(queue, "maxOutstandingPerUser", 3);
         ReflectionTestUtils.setField(queue, "maxAttempts", 3);
         ReflectionTestUtils.setField(queue, "staleAfter", Duration.ofHours(6));

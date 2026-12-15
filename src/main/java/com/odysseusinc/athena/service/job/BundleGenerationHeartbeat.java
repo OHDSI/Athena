@@ -29,11 +29,19 @@ public class BundleGenerationHeartbeat {
 
     public Lease start(long bundleId, String workerId) {
 
-        queue.heartbeat(bundleId, workerId);
+        return start(() -> queue.heartbeat(bundleId, workerId));
+    }
+
+    public Lease startWarmup(String workerId) {
+        return start(() -> queue.renewWarmup(workerId));
+    }
+
+    private Lease start(Runnable renew) {
+        renew.run();
         AtomicReference<RuntimeException> failure = new AtomicReference<>();
         ScheduledFuture<?> task = scheduler.scheduleAtFixedRate(() -> {
             try {
-                queue.heartbeat(bundleId, workerId);
+                renew.run();
             } catch (RuntimeException exception) {
                 failure.compareAndSet(null, exception);
             }

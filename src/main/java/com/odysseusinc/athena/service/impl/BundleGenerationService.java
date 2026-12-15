@@ -23,6 +23,7 @@
 package com.odysseusinc.athena.service.impl;
 
 import com.odysseusinc.athena.api.v1.controller.converter.UrlBuilder;
+import com.odysseusinc.athena.api.v1.controller.converter.vocabulary.ReleaseVocabularyVersionConverter;
 import com.odysseusinc.athena.exceptions.NotExistException;
 import com.odysseusinc.athena.model.athena.DownloadBundle;
 import com.odysseusinc.athena.model.athena.DownloadItem;
@@ -30,30 +31,34 @@ import com.odysseusinc.athena.model.athena.VocabularyConversion;
 import com.odysseusinc.athena.model.security.AthenaUser;
 import com.odysseusinc.athena.repositories.athena.DownloadBundleRepository;
 import com.odysseusinc.athena.repositories.athena.VocabularyConversionRepository;
-import com.odysseusinc.athena.service.DownloadBundleService;
 import com.odysseusinc.athena.service.DownloadBundleService.BundleType;
+import com.odysseusinc.athena.service.DownloadBundleService;
+import com.odysseusinc.athena.service.VocabularyReleaseVersionService;
+import com.odysseusinc.athena.service.VocabularyService;
 import com.odysseusinc.athena.service.job.BundleGenerationHeartbeat;
 import com.odysseusinc.athena.service.job.BundleGenerationQueueService;
 import com.odysseusinc.athena.service.mail.EmailService;
 import com.odysseusinc.athena.service.saver.*;
 import com.odysseusinc.athena.service.writer.FileHelper;
-import com.odysseusinc.athena.service.writer.ZipWriter;
 import com.odysseusinc.athena.util.CDMVersion;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.io.BufferedOutputStream;
-import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.zip.ZipOutputStream;
+import java.util.zip.ZipFile;
 
 @Service
+@RequiredArgsConstructor
 public class BundleGenerationService {
     private static final Logger LOGGER = LoggerFactory.getLogger(BundleGenerationService.class);
 
@@ -67,26 +72,73 @@ public class BundleGenerationService {
     private final List<SaverV5Delta> saverV5Deltas;
     private final UrlBuilder urlBuilder;
     private final VocabularyConversionRepository vocabularyConversionRepository;
-    private final ZipWriter zipWriter;
+    private final SaverService writer;
+    private final VocabularyService vocabularyService;
+    private final VocabularyReleaseVersionService versions;
+    private final BundleCacheKey keys;
+    private final BundleZipCache cache;
+    @Value("${bundle.cache.pre-generate:true}")
+    private boolean preGenerate;
     private final UserService userService;
     private final BundleGenerationQueueService queueService;
     private final BundleGenerationHeartbeat heartbeat;
 
-    public BundleGenerationService(DownloadBundleRepository downloadBundleRepository, DownloadBundleService downloadBundleService, EmailService emailService, FileHelper fileHelper, List<SaverV4> saversV4, List<SaverV5> saversV5, List<SaverV5History> saverV5Histories, List<SaverV5Delta> saverV5Deltas, UrlBuilder urlBuilder, VocabularyConversionRepository vocabularyConversionRepository, ZipWriter zipWriter, UserService userService, BundleGenerationQueueService queueService, BundleGenerationHeartbeat heartbeat) {
-        this.downloadBundleRepository = downloadBundleRepository;
-        this.downloadBundleService = downloadBundleService;
-        this.emailService = emailService;
-        this.fileHelper = fileHelper;
-        this.saversV4 = saversV4;
-        this.saversV5 = saversV5;
-        this.saverV5Histories = saverV5Histories;
-        this.saverV5Deltas = saverV5Deltas;
-        this.urlBuilder = urlBuilder;
-        this.vocabularyConversionRepository = vocabularyConversionRepository;
-        this.zipWriter = zipWriter;
-        this.userService = userService;
-        this.queueService = queueService;
-        this.heartbeat = heartbeat;
+    // Called only by the bundle worker when no user request was claimed.
+    public void warmDefault() {
+        cache.clean();
+        if (!preGenerate || !keys.enabled()) {
+            return;
+        }
+        Integer version = versions.getCurrent();
+        List<Integer> defaults = vocabularyConversionRepository.defaultBundleIds();
+        if (version == null || defaults.isEmpty()) {
+            return;
+        }
+        DownloadBundle bundle = new DownloadBundle();
+        bundle.setName("Default vocabularies");
+        bundle.setUuid(UUID.randomUUID().toString());
+        bundle.setCdmVersion(CDMVersion.V5);
+        bundle.setVocabularyVersion(version);
+        bundle.setReleaseVersion(ReleaseVocabularyVersionConverter.toOldFormat(version));
+        List<String> ids = vocabularyConversionRepository.findIdsV5ByIdsV4(defaults);
+        bundle.setCpt4(saversV5.stream().anyMatch(saver -> saver.containCpt4(ids)));
+        var key = keys.resolve(bundle, BundleType.V5, defaults, ids);
+        String worker = bundle.getUuid();
+        if (key.isEmpty() || !queueService.tryWarmup(worker, key.get())) {
+            return;
+        }
+
+        boolean complete = false;
+        String partial = null;
+        try (var lease = heartbeat.startWarmup(worker)) {
+            partial = fileHelper.getPartialZipPath(worker, UUID.randomUUID().toString());
+            Path path = Path.of(partial);
+            boolean hit = cache.restore(key.get(), path);
+            if (!hit) {
+                writer.write(path, bundle, ids, saversV5, lease::check);
+            }
+            lease.check();
+            queueService.renewWarmup(worker);
+            if (versions.isCurrent(version) && key.equals(keys.resolve(bundle, BundleType.V5, defaults, ids))) {
+                complete = hit || cache.publish(key.get(), path);
+                if (complete) {
+                    LOGGER.info("Default archive ready for v5 release [{}], [{}] vocabularies", version, ids.size());
+                }
+            }
+        } catch (Exception failure) {
+            LOGGER.warn("Default bundle generation failed, will retry when idle", failure);
+        } finally {
+            if (partial != null) {
+                fileHelper.deletePartialZip(partial);
+            }
+            queueService.finishWarmup(worker, complete ? key.get() : null);
+        }
+    }
+
+    private List<String> fileNames(Path path, List<? extends ISaver> savers) throws IOException {
+        try (var zip = new ZipFile(path.toFile())) {
+            return savers.stream().map(ISaver::fileName).filter(name -> zip.getEntry(name) != null).toList();
+        }
     }
 
     public void generateBundle(long bundleId, String workerId) {
@@ -106,29 +158,36 @@ public class BundleGenerationService {
         BundleGenerationHeartbeat.Lease lease = null;
         try {
             lease = heartbeat.start(bundleId, workerId);
-            BundleGenerationHeartbeat.Lease activeLease = lease;
-            try (FileOutputStream fout = new FileOutputStream(partialZipPath);
-                 ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(fout))) {
-
-                List<?> ids = getIds(bundle, idV4s);
-
-                BundleType type = downloadBundleService.getType(bundle);
-                downloadBundleService.validate(bundle);
-                List<? extends ISaver> savers = getSavers(type);
-
-                SaverService saver = new SaverService(
-                        downloadBundleService,
-                        ids,
-                        fileHelper,
-                        activeLease::check);
-                bundle = saver.save(zos, bundle, savers);
-                zipWriter.addExtraFiles(zos, bundle);
+            vocabularyService.checkBundleVocabularies(bundleId, bundle.getUserId());
+            BundleType type = downloadBundleService.getType(bundle);
+            downloadBundleService.validate(bundle, type);
+            List<?> ids = getIds(bundle, idV4s);
+            List<? extends ISaver> savers = getSavers(type);
+            bundle.setCpt4(savers.stream().anyMatch(saver -> saver.containCpt4(ids)));
+            Path partial = Path.of(partialZipPath);
+            var key = keys.resolve(bundle, type, idV4s, ids);
+            boolean hit = key.isPresent() && cache.restore(key.get(), partial);
+            if (hit) {
+                LOGGER.info("Reused ZIP for bundle [{}]", bundleId);
+            } else {
+                writer.write(partial, bundle, ids, savers, lease::check);
             }
-
-            activeLease.check();
+            List<String> names = fileNames(partial, savers);
+            lease.check();
             queueService.heartbeat(bundleId, workerId);
+            if (key.isPresent()) {
+                if (downloadBundleService.getType(bundle) != type || !key.equals(keys.resolve(bundle, type, idV4s, ids))) {
+                    throw new IllegalStateException("Vocabulary inputs changed during bundle generation");
+                }
+                if (!hit) {
+                    cache.publish(key.get(), partial);
+                }
+            }
+            lease.check();
+            queueService.heartbeat(bundleId, workerId);
+            vocabularyService.checkBundleVocabularies(bundleId, bundle.getUserId());
             fileHelper.publishZip(bundle.getUuid(), partialZipPath);
-            queueService.markReady(bundleId, workerId);
+            queueService.markReady(bundle, workerId, names);
             LOGGER.info("Vocabulary generation completed for bundle [{}]", bundleId);
         } catch (Exception ex) {
             fileHelper.deletePartialZip(partialZipPath);
@@ -201,7 +260,7 @@ public class BundleGenerationService {
 
 
     // TODO: Generics needs proper handling. We plan to eliminate the v4 version.
-    private List getIds(DownloadBundle bundle, List<Integer> idV4s) {
+    private List<?> getIds(DownloadBundle bundle, List<Integer> idV4s) {
         switch (bundle.getCdmVersion()) {
             case V4_5:
                 return idV4s;

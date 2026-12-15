@@ -22,48 +22,37 @@
 
 package com.odysseusinc.athena.service.impl;
 
-import com.odysseusinc.athena.exceptions.PermissionDeniedException;
 import com.odysseusinc.athena.model.athena.DownloadBundle;
-import com.odysseusinc.athena.service.DownloadBundleService;
 import com.odysseusinc.athena.service.saver.ISaver;
 import com.odysseusinc.athena.service.writer.FileHelper;
+import com.odysseusinc.athena.service.writer.ZipWriter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.io.BufferedOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.zip.ZipOutputStream;
 
-public class SaverService<T> {
+/** Write only archive bytes. History and file records belong to the requesting bundle. */
+@Service
+@RequiredArgsConstructor
+public class SaverService {
+    private final FileHelper fileHelper;
+    private final ZipWriter zipWriter;
 
-    private DownloadBundleService bundleService;
-    private List<T> ids;
-    private FileHelper fileHelper;
-    private Runnable leaseCheck;
-
-    public SaverService(DownloadBundleService bundleService, List ids, FileHelper fileHelper) {
-
-        this(bundleService, ids, fileHelper, () -> { });
-    }
-
-    public SaverService(DownloadBundleService bundleService, List ids, FileHelper fileHelper,
-                        Runnable leaseCheck) {
-
-        this.bundleService = bundleService;
-        this.ids = ids;
-        this.fileHelper = fileHelper;
-        this.leaseCheck = leaseCheck;
-    }
-
-    public DownloadBundle save(ZipOutputStream zos, DownloadBundle bundle, List<? extends ISaver> savers)
-            throws PermissionDeniedException {
-
-        bundle.setCpt4(savers.stream().anyMatch(saver -> saver.containCpt4(ids)));
-        DownloadBundle result = bundleService.save(bundle);
-
-        for (ISaver saver : savers) {
+    public void write(Path path, DownloadBundle bundle, List<?> ids,
+                      List<? extends ISaver> savers, Runnable leaseCheck) throws Exception {
+        try (var zos = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(path)))) {
+            for (ISaver saver : savers) {
+                leaseCheck.run();
+                saver.save(zos, bundle, ids);
+            }
             leaseCheck.run();
-            saver.save(zos, result, ids);
-            leaseCheck.run();
+            zipWriter.addExtraFiles(zos, bundle);
+        } finally {
+            fileHelper.deleteTempDirectory(bundle.getUuid());
         }
-        fileHelper.deleteTempDirectory(bundle.getUuid());
-        return result;
     }
-
 }

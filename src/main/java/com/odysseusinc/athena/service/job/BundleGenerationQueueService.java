@@ -2,7 +2,9 @@ package com.odysseusinc.athena.service.job;
 
 import com.odysseusinc.athena.exceptions.BundleQueueFullException;
 import com.odysseusinc.athena.model.athena.DownloadBundle;
+import com.odysseusinc.athena.model.athena.SavedFile;
 import com.odysseusinc.athena.repositories.athena.DownloadBundleRepository;
+import com.odysseusinc.athena.repositories.athena.SavedFileRepository;
 import com.odysseusinc.athena.util.DownloadBundleStatus;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -12,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 
 import static com.odysseusinc.athena.util.DownloadBundleStatus.GENERATING;
@@ -30,6 +33,7 @@ public class BundleGenerationQueueService {
     private static final int MAX_FAILURE_LENGTH = 1000;
 
     private final DownloadBundleRepository repository;
+    private final SavedFileRepository files;
 
     @Value("${bundle.worker.max-attempts:3}")
     private int maxAttempts;
@@ -40,7 +44,8 @@ public class BundleGenerationQueueService {
     @Value("${bundle.queue.max-outstanding-per-user:3}")
     private int maxOutstandingPerUser;
 
-    public BundleGenerationQueueService(DownloadBundleRepository repository) {
+    public BundleGenerationQueueService(DownloadBundleRepository repository, SavedFileRepository files) {
+        this.files = files;
         this.repository = repository;
     }
 
@@ -82,11 +87,19 @@ public class BundleGenerationQueueService {
     }
 
     @Transactional(transactionManager = "athenaTransactionManager", propagation = Propagation.REQUIRES_NEW)
-    public void markReady(long bundleId, String workerId) {
+    public void markReady(DownloadBundle bundle, String workerId, List<String> names) {
 
-        if (repository.markReadyGenerating(bundleId, workerId, new Date()) != 1) {
+        if (repository.markReadyGenerating(bundle.getId(), bundle.isCpt4(), workerId, new Date()) != 1) {
             throw new IllegalStateException("Bundle generation lease is no longer owned by this worker");
         }
+        // A hit and a fresh export must publish the same file metadata, even on retry.
+        files.deleteByDownloadBundleId(bundle.getId());
+        files.saveAll(names.stream().map(name -> {
+            SavedFile file = new SavedFile();
+            file.setRealName(name);
+            file.setDownloadBundle(bundle);
+            return file;
+        }).toList());
     }
 
     @Transactional(transactionManager = "athenaTransactionManager", propagation = Propagation.REQUIRES_NEW)
@@ -105,10 +118,29 @@ public class BundleGenerationQueueService {
         return failed + requeued;
     }
 
+    @Transactional(transactionManager = "athenaTransactionManager")
+    public boolean tryWarmup(String worker, String key) {
+        return acquireClaimLock() && !repository.existsByStatus(DownloadBundleStatus.PENDING)
+                && repository.claimWarmup(worker, key) == 1;
+    }
+
+    @Transactional(transactionManager = "athenaTransactionManager")
+    public void renewWarmup(String worker) {
+        if (repository.renewWarmup(worker, Date.from(Instant.now().minus(staleAfter))) != 1) {
+            throw new IllegalStateException("Default bundle lease lost");
+        }
+    }
+
+    @Transactional(transactionManager = "athenaTransactionManager")
+    public void finishWarmup(String worker, String completedKey) {
+        repository.finishWarmup(worker, completedKey);
+    }
+
     private boolean acquireClaimLock() {
 
         repository.lockClaims(CLAIM_LOCK_ID);
-        return !repository.existsByStatus(GENERATING);
+        return !repository.existsByStatus(GENERATING)
+                && !repository.warmupActive(Date.from(Instant.now().minus(staleAfter)));
     }
 
     private Claim claim(DownloadBundle bundle, String workerId) {
