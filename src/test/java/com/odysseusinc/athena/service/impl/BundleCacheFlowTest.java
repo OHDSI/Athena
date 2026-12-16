@@ -123,10 +123,22 @@ class BundleCacheFlowTest {
         shares.change(one.getId(), List.of(first.getEmail(), second.getEmail()), a);
         var removed = grant(one, first);
         var retained = grant(one, second);
-        download(one, removed, 200);
+        byte[] zip = Files.readAllBytes(store.resolve(one.getUuid() + ".zip"));
+        var firstPart = mvc.perform(get("/api/v1/vocabularies/zip/{uuid}", one.getUuid())
+                        .param("access", removed.toString()).header("Range", "bytes=0-31"))
+                .andExpect(status().isPartialContent())
+                .andExpect(content().bytes(java.util.Arrays.copyOf(zip, 32)))
+                .andReturn().getResponse();
+        String tag = firstPart.getHeader("ETag");
+        assertNotNull(tag);
+        resume(one, removed, tag, 206);
+        assertEquals(1, db.sql("SELECT count(*) FROM download_history").query(Integer.class).single());
         download(two, one.getDownloadKey(), 403);
         shares.change(one.getId(), List.of(second.getEmail()), a);
         download(one, removed, 403);
+        resume(one, removed, tag, 403);
+        resume(one, retained, tag, 206);
+        resume(one, one.getDownloadKey(), tag, 206);
         download(one, retained, 200);
         download(one, one.getDownloadKey(), 200);
         assertTrue(vocabularies.getDownloadHistory(first).isEmpty());
@@ -139,6 +151,8 @@ class BundleCacheFlowTest {
         assertEquals(DownloadBundleStatus.FAILED, vocabularies.getDownloadBundle(waiting.getUuid()).getStatus());
         assertFalse(Files.exists(store.resolve(waiting.getUuid() + ".zip")));
         download(one, retained, 403);
+        resume(one, retained, tag, 403);
+        resume(one, one.getDownloadKey(), tag, 403);
         download(one, one.getDownloadKey(), 403);
         download(two, two.getDownloadKey(), 200);
         assertEquals(List.of(801L, 801L, 801L, 802L),
@@ -194,6 +208,20 @@ class BundleCacheFlowTest {
     private UUID grant(DownloadBundle bundle, AthenaUser recipient) {
         return shares.getBundleShares(bundle).stream().filter(s -> s.getUserEmail().equals(recipient.getEmail()))
                 .findFirst().orElseThrow().getDownloadKey();
+    }
+
+    private void resume(DownloadBundle bundle, UUID key, String tag, int expected) throws Exception {
+        var result = mvc.perform(get("/api/v1/vocabularies/zip/{uuid}", bundle.getUuid())
+                        .param("access", key.toString()).header("Range", "bytes=32-").header("If-Range", tag))
+                .andExpect(status().is(expected));
+        if (expected == 206) {
+            byte[] zip = Files.readAllBytes(store.resolve(bundle.getUuid() + ".zip"));
+            result.andExpect(header().string("Content-Range", "bytes 32-" + (zip.length - 1) + "/" + zip.length))
+                    .andExpect(content().bytes(java.util.Arrays.copyOfRange(zip, 32, zip.length)));
+        } else {
+            result.andExpect(header().doesNotExist("Content-Range"))
+                    .andExpect(header().doesNotExist("ETag"));
+        }
     }
 
     private void download(DownloadBundle bundle, UUID key, int expected) throws Exception {
