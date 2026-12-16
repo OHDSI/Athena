@@ -36,6 +36,7 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import org.junit.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.junit.Assert.assertArrayEquals;
@@ -54,7 +55,7 @@ public class DownloadsControllerTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         try {
-            fixture.controller.getZippedBundle(fixture.bundle.getUuid(), fixture.bundle.getDownloadKey(), "", response);
+            fixture.controller.getZippedBundle(fixture.bundle.getUuid(), fixture.bundle.getDownloadKey(), new MockHttpServletRequest(), response);
             fail("a database record without its ZIP must not be reported as a server error");
         } catch (NotExistException expected) {
             assertEquals("Download archive is no longer available", expected.getMessage());
@@ -75,7 +76,7 @@ public class DownloadsControllerTest {
         Fixture fixture = fixture(zip);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        fixture.controller.getZippedBundle(fixture.bundle.getUuid(), fixture.bundle.getDownloadKey(), "", response);
+        fixture.controller.getZippedBundle(fixture.bundle.getUuid(), fixture.bundle.getDownloadKey(), new MockHttpServletRequest(), response);
 
         assertEquals("application/zip", response.getContentType());
         assertArrayEquals(archive, response.getContentAsByteArray());

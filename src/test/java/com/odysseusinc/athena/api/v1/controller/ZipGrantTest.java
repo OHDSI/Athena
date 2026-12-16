@@ -9,6 +9,7 @@ import com.odysseusinc.athena.service.VocabularyService;
 import com.odysseusinc.athena.service.impl.UserService;
 import com.odysseusinc.athena.service.writer.FileHelper;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.util.List;
@@ -48,7 +49,7 @@ class ZipGrantTest {
         var newAlice = new DownloadShare(bundle, alice.getEmail(), owner);
         bundle.setDownloadShares(List.of(newAlice, retained));
         assertThrows(PermissionDeniedException.class, () -> downloads.getZippedBundle(
-                uuid, firstAlice.getDownloadKey(), "", new MockHttpServletResponse()));
+                uuid, firstAlice.getDownloadKey(), new MockHttpServletRequest(), new MockHttpServletResponse()));
         assertEquals(newAlice.getDownloadKey(), downloads.resolveLegacyLink(uuid).getBody().get("access"));
         when(users.getCurrentUser()).thenReturn(bob);
         assertEquals(retained.getDownloadKey(), downloads.resolveLegacyLink(uuid).getBody().get("access"));
@@ -61,10 +62,12 @@ class ZipGrantTest {
     void legacyUrlRequiresSignInAndRemembersWhichBundleWasRequested() throws Exception {
         String uuid = UUID.randomUUID().toString();
         var api = new MockHttpServletResponse();
-        downloads.getZippedBundle(uuid, null, "application/zip", api);
+        downloads.getZippedBundle(uuid, null, new MockHttpServletRequest(), api);
         assertEquals(401, api.getStatus());
         var browser = new MockHttpServletResponse();
-        downloads.getZippedBundle(uuid, null, "text/html", browser);
+        var request = new MockHttpServletRequest();
+        request.addHeader("Accept", "text/html");
+        downloads.getZippedBundle(uuid, null, request, browser);
         assertEquals(302, browser.getStatus());
         assertEquals("/vocabulary/download-history/open/" + uuid, browser.getHeader("Location"));
         verifyNoInteractions(vocabularies, history, files);

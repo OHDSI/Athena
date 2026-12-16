@@ -1,6 +1,7 @@
 package com.odysseusinc.athena.api.v1.controller;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,8 +20,9 @@ public class ApiDownloadController {
     }
 
     @GetMapping("/zip/{uuid}")
-    public void getZippedBundle(@PathVariable String uuid, HttpServletResponse response) throws IOException {
+    public void getZippedBundle(@PathVariable String uuid, HttpServletRequest request,
+                                HttpServletResponse response) throws IOException {
         response.setHeader("Cache-Control", "private, no-store");
-        downloads.downloadForApiClient(uuid, response);
+        downloads.downloadForApiClient(uuid, request, response);
     }
 }
