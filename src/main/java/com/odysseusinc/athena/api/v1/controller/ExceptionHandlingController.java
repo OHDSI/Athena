@@ -33,7 +33,6 @@ import com.odysseusinc.athena.api.v1.controller.dto.LicenseExceptionDTO;
 import com.odysseusinc.athena.exceptions.AlreadyExistException;
 import com.odysseusinc.athena.exceptions.BundleQueueFullException;
 import com.odysseusinc.athena.exceptions.FieldException;
-import com.odysseusinc.athena.exceptions.IORuntimeException;
 import com.odysseusinc.athena.exceptions.LicenseException;
 import com.odysseusinc.athena.exceptions.NotEmptyException;
 import com.odysseusinc.athena.exceptions.NotExistException;
@@ -41,10 +40,12 @@ import com.odysseusinc.athena.exceptions.PermissionDeniedException;
 import com.odysseusinc.athena.exceptions.ValidationException;
 import com.odysseusinc.athena.exceptions.WrongFileFormatException;
 import com.odysseusinc.athena.util.JsonResult;
-import java.io.IOException;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import jakarta.mail.MessagingException;
 import jakarta.persistence.EntityNotFoundException;
-import jakarta.servlet.http.HttpServletResponse;
+import org.apache.catalina.connector.ClientAbortException;
 import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,7 +53,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -92,36 +92,6 @@ public class ExceptionHandlingController {
     }
 
     /**
-     * The response is already unusable when a client closes a streamed download. Do not try
-     * to serialize a JSON error into the existing CSV response: that only creates a second
-     * exception and two large, non-actionable stack traces.
-     */
-    @ExceptionHandler(AsyncRequestNotUsableException.class)
-    public void exceptionHandler(AsyncRequestNotUsableException ex, HttpServletResponse response) {
-
-        LOGGER.debug("Client disconnected before the response completed: {}", ex.getMessage());
-    }
-
-    /**
-     * Jackson wraps output failures in {@link HttpMessageNotWritableException}. When the
-     * underlying failure is a client disconnect, the response cannot accept a JSON error
-     * either; returning {@code null} tells MVC that there is no second body to write. Other
-     * conversion failures remain real server errors and retain the catch-all behaviour.
-     */
-    @ExceptionHandler(HttpMessageNotWritableException.class)
-    public ResponseEntity<JsonResult> exceptionHandler(HttpMessageNotWritableException ex) {
-
-        AsyncRequestNotUsableException disconnect =
-                findCause(ex, AsyncRequestNotUsableException.class);
-        if (disconnect != null) {
-            LOGGER.debug("Client disconnected before the response completed: {}",
-                    disconnect.getMessage());
-            return null;
-        }
-        return exceptionHandler((Exception) ex);
-    }
-
-    /**
      * Last-resort handler. Deliberately does <b>not</b> put {@code ex.getMessage()} in the
      * response: this catches anything unmapped, so the message can carry SQL fragments,
      * entity names or file paths, and these endpoints are reachable unauthenticated. The
@@ -130,26 +100,27 @@ public class ExceptionHandlingController {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<JsonResult> exceptionHandler(Exception ex) {
 
+        // A converter or download service can wrap the original servlet failure.
+        // Once the client disconnects, writing a JSON error would fail again.
+        if (isClientDisconnect(ex)) {
+            LOGGER.debug("Client disconnected before the response completed");
+            return null;
+        }
+
         LOGGER.error(ex.getMessage(), ex);
         JsonResult result = new JsonResult<>(SYSTEM_ERROR);
         result.setErrorMessage("Internal server error");
         return new ResponseEntity<>(result, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
-    private static <T extends Throwable> T findCause(Throwable exception, Class<T> causeType) {
-
-        Throwable current = exception;
-        while (current != null) {
-            if (causeType.isInstance(current)) {
-                return causeType.cast(current);
+    private static boolean isClientDisconnect(Throwable exception) {
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable cause = exception; cause != null && seen.add(cause); cause = cause.getCause()) {
+            if (cause instanceof ClientAbortException || cause instanceof AsyncRequestNotUsableException) {
+                return true;
             }
-            Throwable cause = current.getCause();
-            if (cause == current) {
-                break;
-            }
-            current = cause;
         }
-        return null;
+        return false;
     }
 
     /**
@@ -271,24 +242,6 @@ public class ExceptionHandlingController {
         LOGGER.error(ex.getMessage(), ex);
         JsonResult result = new JsonResult<>(EMAIL_ERROR);
         result.setErrorMessage("Failed to send email");
-        return new ResponseEntity<>(result, HttpStatus.INTERNAL_SERVER_ERROR);
-    }
-
-    @ExceptionHandler(IOException.class)
-    public ResponseEntity<JsonResult> exceptionHandler(IOException ex) {
-
-        LOGGER.error(ex.getMessage(), ex);
-        JsonResult result = new JsonResult<>(SYSTEM_ERROR);
-        result.setErrorMessage("Internal server error");
-        return new ResponseEntity<>(result, HttpStatus.INTERNAL_SERVER_ERROR);
-    }
-
-    @ExceptionHandler(IORuntimeException.class)
-    public ResponseEntity<JsonResult> exceptionHandler(IORuntimeException ex) {
-
-        LOGGER.error(ex.getMessage(), ex);
-        JsonResult result = new JsonResult<>(SYSTEM_ERROR);
-        result.setErrorMessage("Internal server error");
         return new ResponseEntity<>(result, HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
