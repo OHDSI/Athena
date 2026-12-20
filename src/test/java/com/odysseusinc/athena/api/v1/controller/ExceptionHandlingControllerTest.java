@@ -31,12 +31,17 @@ import com.odysseusinc.athena.exceptions.WrongFileFormatException;
 import com.odysseusinc.athena.model.security.AthenaUser;
 import com.odysseusinc.athena.util.JsonResult;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.servlet.http.HttpServletResponse;
+import org.apache.catalina.connector.ClientAbortException;
 import org.junit.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -46,6 +51,10 @@ import java.io.IOException;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Every handler used to answer {@code HTTP 200}, so a client could not tell success
@@ -176,6 +185,45 @@ public class ExceptionHandlingControllerTest {
                 new AsyncRequestNotUsableException("ServletOutputStream failed to write"));
 
         assertNull(controller.exceptionHandler(exception));
+    }
+
+    @Test
+    public void tomcatAbortDoesNotStartAnotherResponse() {
+
+        ClientAbortException abort = new ClientAbortException(new IOException("Broken pipe"));
+        assertNull(controller.exceptionHandler(abort));
+        assertNull(controller.exceptionHandler(new IORuntimeException("download", abort)));
+        assertNull(controller.exceptionHandler(new HttpMessageNotWritableException(
+                "Could not write JSON", new IOException("write failed", abort))));
+    }
+
+    @RestController
+    static class InterruptedDownload {
+        @GetMapping("/test-download")
+        void download(HttpServletResponse response) throws IOException {
+            response.setStatus(HttpServletResponse.SC_PARTIAL_CONTENT);
+            response.setContentType("application/zip");
+            response.getOutputStream().write(new byte[]{1, 2, 3});
+            response.flushBuffer();
+            throw new ClientAbortException(new IOException("Broken pipe"));
+        }
+    }
+
+    @Test
+    public void abortedRangeResponseKeepsItsStatusAndPartialBody() throws Exception {
+        MockMvcBuilders.standaloneSetup(new InterruptedDownload())
+                .setControllerAdvice(controller).build()
+                .perform(get("/test-download"))
+                .andExpect(status().isPartialContent())
+                .andExpect(result -> assertTrue(result.getResolvedException() instanceof ClientAbortException))
+                .andExpect(content().bytes(new byte[]{1, 2, 3}));
+    }
+
+    @Test
+    public void unrelatedBrokenPipeIsStillAServerError() {
+
+        // A downstream service can close its socket while the client is still connected.
+        assertNoLeak(controller.exceptionHandler(new IOException("Broken pipe")), "Broken pipe");
     }
 
     /** Real JSON conversion defects must not be hidden as routine client disconnects. */
