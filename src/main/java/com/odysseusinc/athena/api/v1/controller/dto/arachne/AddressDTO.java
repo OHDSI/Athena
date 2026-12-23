@@ -20,6 +20,7 @@
 
 package com.odysseusinc.athena.api.v1.controller.dto.arachne;
 
+import com.odysseusinc.athena.service.mail.MailAddress;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -45,7 +46,7 @@ public class AddressDTO {
     @NotNull
     private CountryDTO country;
     private StateProvinceDTO stateProvince;
-    @Email
+    @Email(regexp = MailAddress.ASCII)
     @Size(max = 255)
     private String contactEmail;
 }

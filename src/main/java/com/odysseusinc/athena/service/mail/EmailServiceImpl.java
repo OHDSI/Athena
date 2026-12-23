@@ -160,9 +160,10 @@ public class EmailServiceImpl implements EmailService {
 
     private Void handleError(Throwable ex, EmailType messageType, List<String> notifyOnFailureEmails) {
 
-        log.error("Failed to send email [{}]", messageType, ex);
-         if (CollectionUtils.isNotEmpty(notifyOnFailureEmails)) {
-            final Map<String, Object> parameters = Collections.singletonMap("exception", ex.getCause());
+        String code = MailFailure.classify(ex).getMessage();
+        log.error("Failed to send email [{}] ({})", messageType, code);
+        if (CollectionUtils.isNotEmpty(notifyOnFailureEmails)) {
+            final Map<String, Object> parameters = Collections.singletonMap("exception", code);
 
             final EmailRecipients supportEmails = EmailRecipients.builder().to(notifyOnFailureEmails).build();
             send(EmailType.FAILED_SENDING_TO_ADMIN, parameters, supportEmails, emptyList());

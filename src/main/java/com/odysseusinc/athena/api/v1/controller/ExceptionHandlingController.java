@@ -169,7 +169,7 @@ public class ExceptionHandlingController {
     @ExceptionHandler(InvalidPropertyException.class)
     public ResponseEntity<JsonResult> exceptionHandler(InvalidPropertyException ex) {
 
-        LOGGER.debug("Request parameter binding failed: {}", ex.getMessage());
+        LOGGER.debug("Request parameter binding failed ({})", ex.getClass().getSimpleName());
         JsonResult result = new JsonResult<>(VALIDATION_ERROR);
         result.setErrorMessage("Invalid request parameters");
         return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
@@ -178,7 +178,7 @@ public class ExceptionHandlingController {
     @ExceptionHandler(BindException.class)
     public ResponseEntity<JsonResult> exceptionHandler(BindException ex) {
 
-        LOGGER.debug("Request parameter binding failed: {}", ex.getMessage());
+        LOGGER.debug("Request parameter binding failed ({})", ex.getClass().getSimpleName());
         JsonResult result = new JsonResult<>(VALIDATION_ERROR);
         result.setErrorMessage("Invalid request parameters");
         return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);

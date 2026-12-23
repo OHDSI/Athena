@@ -22,6 +22,7 @@
 
 package com.odysseusinc.athena.api.v1.controller.dto;
 
+import com.odysseusinc.athena.service.mail.MailAddress;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -29,7 +30,7 @@ import jakarta.validation.constraints.Size;
 public class RemindPasswordDTO {
     @NotBlank
     @Size(max = 255)
-    @Email
+    @Email(regexp = MailAddress.ASCII)
     private String email;
 
     private String callbackUrl;

@@ -2,16 +2,17 @@ package com.odysseusinc.athena.service.mail;
 
 import java.net.URI;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.stereotype.Service;
 
-/** SES transport for account emails. Spring Boot still manages the notification mail sender. */
+/** Uses dedicated account SMTP settings unless the shared SES HTTPS transport is enabled. */
 @Service
 public class AccountMail {
-    private final JavaMailSenderImpl smtp = new JavaMailSenderImpl();
+    private final JavaMailSenderImpl sender;
     public record Recipient(String email, String firstName) {}
 
     private final String from;
@@ -21,9 +22,16 @@ public class AccountMail {
                        @Value("${athena.ses.port:587}") int port,
                        @Value("${athena.ses.username:}") String username,
                        @Value("${athena.ses.password:}") String password,
-                       @Value("${athena.ses.from:}") String from, MailContentBuilder templates) {
+                       @Value("${athena.ses.from:}") String from, MailContentBuilder templates,
+                       Optional<SesMailSender> https) {
         this.templates = templates;
         this.from = from;
+        if (https.isPresent()) {
+            sender = https.get();
+            return;
+        }
+        var smtp = new JavaMailSenderImpl();
+        sender = smtp;
         smtp.setHost(host);
         smtp.setPort(port);
         smtp.setUsername(username);
@@ -53,14 +61,15 @@ public class AccountMail {
 
     private void send(Recipient recipient, URI link, String subject, String template,
                       String instructions, String footer) {
-        if (from.isBlank() || smtp.getUsername().isBlank() || smtp.getPassword().isBlank()) {
+        if (from.isBlank() || (!(sender instanceof SesMailSender)
+                && (sender.getUsername().isBlank() || sender.getPassword().isBlank()))) {
             throw new MailSendException("Athena account email is not configured.");
         }
         String greeting = recipient.firstName() == null || recipient.firstName().isBlank()
                 ? "Hello," : "Hello " + recipient.firstName().strip() + ",";
         String url = link.toASCIIString();
         String text = String.join("\n\n", greeting, instructions, url, footer, "The Athena team");
-        smtp.send(mime -> {
+        sender.send(mime -> {
             var message = new MimeMessageHelper(mime, MimeMessageHelper.MULTIPART_MODE_MIXED, "UTF-8");
             message.setFrom(from);
             message.setTo(recipient.email());

@@ -14,6 +14,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class AccountAdmissionTest {
+    @Test void unsupportedAddressesCannotRequestOrRedeemResetLinks() throws Exception {
+        var queue = mock(AccountEmailQueue.class);
+        var recovery = mock(PasswordRecoveryService.class);
+        var limits = mock(AccountRequestLimits.class);
+        var mvc = MockMvcBuilders.standaloneSetup(new LocalPasswordController(recovery, queue, limits))
+                .setControllerAdvice(new ExceptionHandlingController()).build();
+        for (String path : new String[]{"remind-password", "reset-password"}) {
+            mvc.perform(post("/api/v1/users/" + path).contentType("application/json").content("""
+                    {"email":"tést@example.org","token":"fake","password":"Password-123"}
+                    """)).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(queue, recovery, limits);
+    }
+
     @Test void reminderQueueFailureReturnsTheSameAcknowledgementAsAnUnknownEmail() throws Exception {
         var queue = mock(AccountEmailQueue.class);
         var limits = mock(AccountRequestLimits.class);
