@@ -3,6 +3,7 @@ package com.odysseusinc.athena.api.v1.controller;
 import com.jayway.jsonpath.JsonPath;
 import com.odysseusinc.athena.TestConfiguration;
 import com.odysseusinc.athena.glue.LocalEnvironmentInitializer;
+import com.odysseusinc.athena.security.jwt.JwtTokenService;
 import com.odysseusinc.athena.service.registration.AccountEmailQueue;
 import jakarta.servlet.Filter;
 import javax.sql.DataSource;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import java.net.URI;
@@ -46,6 +48,9 @@ class LocalLoginFlowTest {
     @Autowired AccountEmailQueue queue;
     @MockitoBean AccountMail mail;
     @MockitoBean(name = "testJavaMailSender") JavaMailSender notifications;
+    @Autowired JwtTokenService tokens;
+    @Value("${salt}") String salt;
+    private static final String INVALID = "Athena-Session-Invalid";
     private MockMvc mvc;
 
     @BeforeEach void setup() {
@@ -74,6 +79,23 @@ class LocalLoginFlowTest {
                  "organization":"Example","professionalTypeId":1,
                  "address":{"address1":"1 Main St","city":"Lisbon","zipCode":"1000","mobile":"1234567","country":{"isoCode":"PT"}}}
                 """.formatted(email, password))).andExpect(status().isOk());
+    }
+
+    @Test void missingAndInvalidSessionsHaveDifferentRecoverySignals() throws Exception {
+        String expired = new JwtTokenService(salt, -60, null).issue("expired@example.org", "LOCAL", 0);
+        String missingUser = tokens.issue("removed-session@example.org", "LOCAL", 0);
+        for (String path : new String[]{"/api/v1/users/me", "/api/v1/vocabularies",
+                "/api/v1/vocabularies/vocabulary-release-versions"}) {
+            mvc.perform(get(path)).andExpect(status().isForbidden()).andExpect(header().doesNotExist(INVALID));
+            for (String rejected : new String[]{expired, missingUser, "malformed"}) {
+                mvc.perform(get(path).header(HEADER, rejected)).andExpect(status().isForbidden())
+                        .andExpect(header().string(INVALID, "true"));
+            }
+        }
+        mvc.perform(get("/api/v1/build-number")).andExpect(status().isOk())
+                .andExpect(header().doesNotExist(INVALID));
+        mvc.perform(get("/api/v1/build-number").header(HEADER, expired)).andExpect(status().isOk())
+                .andExpect(header().string(INVALID, "true"));
     }
 
     @Test void loginLimitsRecognizeTheSameEmailAndReleaseItAfterExpiry() throws Exception {
@@ -179,10 +201,12 @@ class LocalLoginFlowTest {
         mvc.perform(get("/api/v1/users/me").header(HEADER, jwt)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value(email));
         mvc.perform(post("/api/v1/users/logout").header(HEADER, jwt)).andExpect(status().isOk());
-        mvc.perform(get("/api/v1/users/me").header(HEADER, jwt)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/users/me").header(HEADER, jwt)).andExpect(status().isForbidden())
+                .andExpect(header().string(INVALID, "true"));
         String next = token(email);
         assertNotEquals(jwt, next);
-        mvc.perform(get("/api/v1/users/me").header(HEADER, next)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/users/me").header(HEADER, next)).andExpect(status().isOk())
+                .andExpect(header().doesNotExist(INVALID));
     }
 
     @Test void completedResetConfirmsPendingRegistration() throws Exception {
