@@ -23,6 +23,7 @@
 package com.odysseusinc.athena.api.v1.controller.dto.vocabulary;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.odysseusinc.athena.service.mail.MailAddress;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -37,7 +38,7 @@ public class DownloadShareChangeDTO {
 
     @JsonIgnore
     @Size(max = 100)
-    public List<@NotBlank @Size(max = 255) @Email String> getRecipients() {
+    public List<@NotBlank @Size(max = 255) @Email(regexp = MailAddress.ASCII) String> getRecipients() {
         if (emailList == null || emailList.isEmpty()) return List.of();
         return Arrays.stream(emailList.split(",", 101)).map(String::strip).toList();
     }

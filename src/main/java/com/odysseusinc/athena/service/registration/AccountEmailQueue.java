@@ -3,6 +3,8 @@ package com.odysseusinc.athena.service.registration;
 import com.google.common.hash.HashFunction;
 import com.google.common.hash.Hashing;
 import com.odysseusinc.athena.service.mail.AccountMail;
+import com.odysseusinc.athena.service.mail.MailAddress;
+import com.odysseusinc.athena.service.mail.MailFailure;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -112,9 +114,11 @@ public class AccountEmailQueue {
 
     private void deliver(Kind kind, Delivery job) {
         String token = token(kind, job.deliveryId());
+        boolean permanent = false;
         if (job.active() && PasswordRecoveryService.digest(token).equals(job.hash())) {
             var page = UriComponentsBuilder.fromUri(accountUrl).pathSegment(kind.path);
             try {
+                MailAddress.requireSupported(job.email());
                 var recipient = new AccountMail.Recipient(job.email(), job.firstName());
                 if (kind == Kind.CONFIRM) {
                     URI link = page.fragment("token={token}").encode().buildAndExpand(token).toUri();
@@ -124,15 +128,20 @@ public class AccountEmailQueue {
                     mail.sendPasswordReset(recipient, link);
                 }
             } catch (RuntimeException e) {
-                // The lease makes this job eligible for retry, including after a process crash.
-                log.warn("{} email delivery failed ({}). Delivery will retry until expiry.", kind, e.getClass().getSimpleName());
-                return;
+                var failure = MailFailure.classify(e);
+                if (!(failure instanceof MailFailure.Permanent)) {
+                    log.warn("{} email delivery failed ({}). Delivery will retry until expiry.", kind, failure.getMessage());
+                    return;
+                }
+                permanent = true;
+                log.warn("{} email delivery failed ({}). No retry.", kind, failure.getMessage());
             }
         }
         // A late acknowledgement must never clear a newer link's pending delivery.
         jdbc.sql("""
-                UPDATE users_data SET %1$s_delivery_id = NULL, %1$s_delivery_due_at = NULL
+                UPDATE users_data SET %1$s_delivery_id = NULL, %1$s_delivery_due_at = NULL,
+                    %1$s_expires_at = CASE WHEN :permanent THEN statement_timestamp() ELSE %1$s_expires_at END
                 WHERE athena_user_id = :user AND %1$s_delivery_id = :id
-                """.formatted(kind.column)).param("user", job.userId()).param("id", job.deliveryId()).update();
+                """.formatted(kind.column)).param("permanent", permanent).param("user", job.userId()).param("id", job.deliveryId()).update();
     }
 }

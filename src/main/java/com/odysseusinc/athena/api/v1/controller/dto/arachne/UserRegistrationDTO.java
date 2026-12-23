@@ -21,6 +21,7 @@
 package com.odysseusinc.athena.api.v1.controller.dto.arachne;
 
 import jakarta.validation.Valid;
+import com.odysseusinc.athena.service.mail.MailAddress;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -34,7 +35,7 @@ import lombok.Setter;
 public class UserRegistrationDTO {
 
     @NotBlank
-    @Email
+    @Email(regexp = MailAddress.ASCII)
     @Size(max = 128)
     private String email;
     @NotBlank
