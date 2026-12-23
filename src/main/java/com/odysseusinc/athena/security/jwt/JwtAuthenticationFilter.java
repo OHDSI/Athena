@@ -23,7 +23,6 @@ package com.odysseusinc.athena.security.jwt;
 import com.odysseusinc.athena.model.security.AthenaUser;
 import com.odysseusinc.athena.repositories.athena.AthenaUserRepository;
 import com.odysseusinc.athena.security.AthenaAuthentication;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -45,7 +44,6 @@ import java.io.IOException;
  * rules — not this filter — decide what requires a user. That mirrors the previous
  * behaviour, where an anonymous client sat alongside the header client.
  */
-@Slf4j
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -77,20 +75,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (token == null || token.isEmpty()) {
             return;
         }
-        tokenService.validate(token).ifPresent(identity -> {
+        var identity = tokenService.validate(token);
+        if (identity.isPresent()) {
+            var subject = identity.get();
             AthenaUser user = userRepository.findByUsernameIgnoreCaseAndOrigin(
-                    identity.getUsername(), identity.getOrigin());
-            if (user == null) {
-                // Valid signature, but the user has since been removed.
-                log.debug("Token subject [{}] no longer resolves to a user", identity.getUsername());
+                    subject.getUsername(), subject.getOrigin());
+            if (user != null && user.getBrowserSessionVersion() == subject.getSessionVersion()) {
+                SecurityContextHolder.getContext().setAuthentication(AthenaAuthentication.withToken(user, token));
                 return;
             }
-            if (user.getBrowserSessionVersion() != identity.getSessionVersion()) {
-                response.setHeader("Athena-Session-Invalid", "true");
-                return;
-            }
-            SecurityContextHolder.getContext()
-                    .setAuthentication(AthenaAuthentication.withToken(user, token));
-        });
+        }
+
+        // A public endpoint can still succeed. Only the client that presented this
+        // unusable token should discard it, independently of the response status.
+        response.setHeader("Athena-Session-Invalid", "true");
+        response.setHeader("Cache-Control", "private, no-store");
     }
 }
