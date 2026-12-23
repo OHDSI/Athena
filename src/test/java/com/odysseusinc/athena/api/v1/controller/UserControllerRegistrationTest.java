@@ -12,6 +12,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mail.MailSendException;
+import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
+import software.amazon.awssdk.services.ses.model.SesException;
 import java.net.URI;
 import com.odysseusinc.athena.service.mail.AccountMail;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -134,11 +136,59 @@ public class UserControllerRegistrationTest {
         verifyNoInteractions(mail);
     }
 
+    @Test public void unsupportedAddressesCannotCreateAccounts() throws Exception {
+        for (String email : new String[]{"tést@example.org", "test@éxample.org"}) {
+            register(payload(email)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.validatorErrors.email").isString());
+            assertEquals(0L, (long) db.sql("SELECT count(*) FROM users WHERE email = ?")
+                    .param(email).query(Long.class).single());
+        }
+        verifyNoInteractions(mail);
+    }
+
+    private MailSendException sesFailure(String code) {
+        return new MailSendException("provider", SesException.builder().statusCode(400)
+                .awsErrorDetails(AwsErrorDetails.builder().errorCode(code).build()).build());
+    }
+
+    @Test public void permanentFailureDoesNotHoldUpOtherAccountsAndAllowsNewRequest() throws Exception {
+        var queue = context.getBean(AccountEmailQueue.class);
+        String email = "rejected@example.org";
+        register(payload(email)).andExpect(status().isOk());
+        register(payload("other@example.org")).andExpect(status().isOk());
+        doThrow(sesFailure("MessageRejected")).doNothing().when(mail).sendConfirmation(
+                eq(new AccountMail.Recipient(email, "Clara")), any());
+        queue.deliverPending();
+        verify(mail).sendConfirmation(eq(new AccountMail.Recipient("other@example.org", "Clara")), any());
+        assertTrue(db.sql("""
+                SELECT confirmation_delivery_id IS NULL AND confirmation_delivery_due_at IS NULL
+                    AND confirmation_expires_at <= now() AND email_confirmed_at IS NULL
+                FROM users_data WHERE email = ?
+                """).param(email).query(Boolean.class).single());
+        register(payload(email)).andExpect(status().isOk());
+        queue.deliverPending();
+        verify(mail, times(2)).sendConfirmation(eq(new AccountMail.Recipient(email, "Clara")), any());
+        queue.enqueueReset(email);
+        doThrow(sesFailure("InvalidParameterValue")).when(mail).sendPasswordReset(any(), any());
+        queue.deliverPending();
+        assertTrue(db.sql("SELECT reset_delivery_id IS NULL AND reset_expires_at <= now() FROM users_data WHERE email = ?")
+                .param(email).query(Boolean.class).single());
+    }
+
+    @Test public void legacyPendingUnicodeAddressIsRetiredWithoutContactingProvider() throws Exception {
+        register(payload("legacy-pending@example.org")).andExpect(status().isOk());
+        db.sql("UPDATE users_data SET email = 'tést-legacy@example.org' WHERE email = 'legacy-pending@example.org'").update();
+        context.getBean(AccountEmailQueue.class).deliverPending();
+        assertTrue(db.sql("SELECT confirmation_delivery_id IS NULL FROM users_data WHERE email = 'tést-legacy@example.org'")
+                .query(Boolean.class).single());
+        verifyNoInteractions(mail);
+    }
+
     @Test public void failedConfirmationDeliveryRetriesTheOriginalLink() throws Exception {
         String email = "retry@example.org";
         register(payload(email)).andExpect(status().isOk());
         verifyNoInteractions(mail);
-        doThrow(new MailSendException("Unavailable")).doNothing().when(mail).sendConfirmation(any(), any());
+        doThrow(sesFailure("Throttling")).doNothing().when(mail).sendConfirmation(any(), any());
         var queue = context.getBean(AccountEmailQueue.class);
         queue.deliverPending();
         db.sql("UPDATE users_data SET confirmation_delivery_due_at = now() WHERE email = ?").param(email).update();

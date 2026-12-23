@@ -14,7 +14,8 @@ class DownloadShareChangeValidationTest {
             dto.setEmailList("");
             assertTrue(validator.validate(dto).isEmpty());
             assertTrue(dto.getRecipients().isEmpty());
-            for (String bad : new String[]{"  ", "ok@example.org,broken", "a@example.org,", "," ,
+            for (String bad : new String[]{"  ", "ok@example.org,broken", "ok@example.org,josé@example.org",
+                    "test@exämple.org", "a@example.org,", "," ,
                     String.join(",", Collections.nCopies(101, "user@example.org"))}) {
                 dto.setEmailList(bad);
                 assertFalse(validator.validate(dto).isEmpty());

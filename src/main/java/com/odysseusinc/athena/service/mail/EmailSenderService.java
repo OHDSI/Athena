@@ -22,11 +22,8 @@
 
 package com.odysseusinc.athena.service.mail;
 
-import com.odysseusinc.athena.exceptions.AthenaException;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -44,7 +41,6 @@ import static com.odysseusinc.athena.model.common.AthenaConstants.FIVE_SEC_MS;
 
 @Service
 public class EmailSenderService {
-    private static final Logger log = LoggerFactory.getLogger(EmailSenderService.class);
 
     private final JavaMailSender mailSender;
     private final String from;
@@ -57,10 +53,11 @@ public class EmailSenderService {
 
         this.mailSender = mailSender;
         this.notifier = notifier;
-        this.from = from;
+        this.from = mailSender instanceof SesMailSender ses ? ses.from() : from;
     }
 
-    @Retryable(maxAttempts = 5, backoff = @Backoff(delay = FIVE_SEC_MS, multiplier = 3))
+    @Retryable(noRetryFor = MailFailure.Permanent.class, maxAttempts = 5,
+            backoff = @Backoff(delay = FIVE_SEC_MS, multiplier = 3))
     @Async("emailSenderExecutor")
     public CompletableFuture<Void> sendAsync(String subject, String emailBody, EmailRecipients recipients) {
 
@@ -70,12 +67,12 @@ public class EmailSenderService {
         return CompletableFuture.completedFuture(null);
     }
 
-    private boolean sendMessage(String subject, String emailBody, EmailRecipients recipients) {
-        MimeMessage message = mailSender.createMimeMessage();
-        MimeMessageHelper helper;
+    private void sendMessage(String subject, String emailBody, EmailRecipients recipients) {
         try {
-            log.debug("Sending  [{}] email: \n\n\n{}\n\n\n", subject, emailBody);
-            helper = new MimeMessageHelper(message, true);
+            recipients.getTo().forEach(MailAddress::requireSupported);
+            recipients.getBcc().forEach(MailAddress::requireSupported);
+            MimeMessage message = mailSender.createMimeMessage();
+            var helper = new MimeMessageHelper(message, true);
             helper.setSubject(subject);
             helper.setFrom(from, notifier);
             if (StringUtils.isNotBlank(recipients.getReplyTo())) {
@@ -85,9 +82,8 @@ public class EmailSenderService {
             helper.setBcc(toArray(recipients.getBcc(), String.class));
             helper.setText(emailBody, true);
             mailSender.send(message);
-            return true;
         } catch (Exception ex) {
-            throw new AthenaException("Send Message issue", ex);
+            throw MailFailure.classify(ex);
         }
     }
 }

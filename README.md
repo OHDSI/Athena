@@ -75,6 +75,22 @@ temporary secret. QA and production also support the following environment setti
 | `ATHENA_V5_HISTORY_DB_PASSWORD` | Password for the `-v5-history` datasource. |
 | `ATHENA_SOLR_URL` | Solr base URL. Defaults to `http://localhost:8984/solr`. |
 
+### Email delivery
+
+By default, account mail uses the dedicated SMTP settings under `athena.ses` and
+notifications use `spring.mail`. To send both via SES over HTTPS, set
+`athena.ses.transport=https`, `athena.ses.from` (verified sender), and
+`athena.ses.credentials-file` (a read-only AWS credentials file mounted outside
+the application). Set `athena.ses.profile` (default `athena`) and `athena.ses.region`
+(default `us-west-2`) for that sender. Disable any deployment override that loads
+replacement mail classes. Verify both mail flows before directing traffic to the new build.
+
+Use ASCII email addresses for registration, password recovery and ZIP sharing.
+International domains can be entered in ASCII Punycode form. A permanent rejection
+expires only the affected undelivered link, so a fresh request can be made. Temporary
+account mail failures retry with the same link until expiry. Logs include only the
+operation and a safe failure code. Provider acceptance does not confirm inbox delivery.
+
 ### Signing server-to-server requests
 
 Deploy updated signers together with the Athena server. Every request to `/api/s2s/**`
