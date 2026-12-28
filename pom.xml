@@ -6,13 +6,13 @@
 
     <groupId>com.odysseusinc.athena</groupId>
     <artifactId>athena</artifactId>
-    <version>1.19.10</version>
+    <version>1.19.11</version>
     <packaging>jar</packaging>
 
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -27,7 +27,7 @@
         <env>dev</env>
         <java.version>25</java.version>
         <tomcat.version>11.0.30</tomcat.version>
-        <aws-sdk.version>2.60.4</aws-sdk.version>
+        <aws-sdk.version>2.61.7</aws-sdk.version>
         <solr.version>10.1.0</solr.version>
         <disruptor.version>3.4.4</disruptor.version>
         <commons-lang3.version>3.22.0</commons-lang3.version>
