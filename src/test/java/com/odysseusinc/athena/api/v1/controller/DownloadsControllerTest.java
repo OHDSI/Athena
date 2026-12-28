@@ -21,20 +21,15 @@
 package com.odysseusinc.athena.api.v1.controller;
 
 import com.odysseusinc.athena.exceptions.NotExistException;
-import com.odysseusinc.athena.api.v1.controller.dto.DownloadHistoryDTO;
 import com.odysseusinc.athena.model.athena.DownloadBundle;
 import com.odysseusinc.athena.service.DownloadsHistoryService;
 import com.odysseusinc.athena.service.VocabularyService;
 import com.odysseusinc.athena.service.impl.UserService;
 import com.odysseusinc.athena.service.writer.FileHelper;
 import com.odysseusinc.athena.util.CDMVersion;
-import java.io.IOException;
-import java.io.OutputStream;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.util.Collection;
 import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -149,25 +144,5 @@ public class DownloadsControllerTest {
             updateCount++;
         }
 
-        @Override
-        public Collection<DownloadHistoryDTO> retrieveStatistics(LocalDateTime from,
-                                                                  LocalDateTime to,
-                                                                  Boolean licensedOnly,
-                                                                  String[] keywords) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public void generateCSV(Collection<DownloadHistoryDTO> records, OutputStream osw)
-                throws IOException {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public Collection<DownloadHistoryDTO> sort(Collection<DownloadHistoryDTO> dtos,
-                                                   String sortBy,
-                                                   boolean sortAsc) {
-            throw new UnsupportedOperationException();
-        }
     }
 }
