@@ -79,9 +79,7 @@ public class DownloadBundle {
     // than one bag in a single query (MultipleBagFetchException), so it resolves them with a
     // separate select per collection per bundle: loading a user's download history issued
     // 3n+1 queries. @BatchSize makes it fetch up to 50 bundles' worth of each collection in
-    // one IN-list instead, which is the fix that works for all three at once. Where a single
-    // path is hot enough to matter, a fetch join is still better — see
-    // DownloadHistoryRepository.findForStatistics.
+    // one IN-list instead, which is the fix that works for all three at once.
     @BatchSize(size = 50)
     @OneToMany(fetch = FetchType.EAGER, mappedBy = "downloadBundle", targetEntity = SavedFile.class)
     private List<SavedFile> files;
